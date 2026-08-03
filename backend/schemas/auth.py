@@ -1,0 +1,41 @@
+"""
+schemas/auth.py — 认证相关 Pydantic schema
+"""
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+
+class RegisterRequest(BaseModel):
+    username: str = Field(..., min_length=3, max_length=50, description="用户名")
+    password: str = Field(..., min_length=6, max_length=128, description="密码（6-128位）")
+    nickname: str = Field(default="", max_length=100, description="昵称（可选）")
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(..., min_length=3, max_length=50, description="用户名")
+    password: str = Field(..., min_length=6, max_length=128, description="密码")
+
+
+class TokenResponse(BaseModel):
+    access_token: str = Field(..., description="JWT access token")
+    token_type: str = Field(default="bearer", description="Token 类型")
+    user: Optional["UserOut"] = Field(default=None, description="用户信息（可选）")
+
+
+class UserOut(BaseModel):
+    id: str
+    username: str
+    nickname: str
+    is_active: bool
+    preferences: Optional[dict] = None
+    created_at: str
+
+    class Config:
+        from_attributes = True
+
+
+class PreferencesUpdate(BaseModel):
+    ai_tone: Optional[str] = Field(None, description="AI 语气: gentle | inspiring | professional | concise")
+    auto_guidance: Optional[bool] = Field(None, description="自动生成思考引导")
+    anonymize: Optional[bool] = Field(None, description="发送前脱敏")

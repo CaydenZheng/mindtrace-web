@@ -1,0 +1,23 @@
+# 依赖与构建
+node_modules/
+.next/
+tsconfig.tsbuildinfo
+
+# 环境与密钥
+.env.local
+.env*.local
+backend/.env
+
+# 数据与 Python 产物
+backend/mindtrace.db
+*.db
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 编辑器
+.vscode/
+
+# 内部文档（个人笔记/测试反馈/任务清单/项目说明）
+docs/

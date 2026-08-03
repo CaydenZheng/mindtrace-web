@@ -1,0 +1,186 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, LogOut } from "lucide-react";
+import { AuthGuard } from "@/app/components/AuthGuard";
+import { authApi, preferencesApi, clearToken } from "@/lib/api-client";
+import { showError } from "@/lib/toast-utils";
+
+export default function SettingsPage() {
+  const router = useRouter();
+  const [user, setUser] = useState<any>(null);
+  const [aiTone, setAiTone] = useState("gentle");
+  const [autoGuidance, setAutoGuidance] = useState(true);
+  const [anonymize, setAnonymize] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const u = await authApi.me();
+        setUser(u);
+        const prefs = u.preferences || {};
+        setAiTone(prefs.ai_tone || "gentle");
+        setAutoGuidance(prefs.auto_guidance === true);  // Q10a：默认关闭
+        setAnonymize(prefs.anonymize || false);
+      } catch (err) {
+        console.error("加载设置失败:", err);
+      showError("加载设置失败");
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  const handleSave = async (field: string, value: any) => {
+    setSaving(true);
+    try {
+      await preferencesApi.update({ [field]: value });
+    } catch (err) {
+      console.error("保存失败:", err);
+      showError("保存失败，请重试");
+      // 回滚开关状态
+      if (field === "auto_guidance") setAutoGuidance(!value);
+      if (field === "anonymize") setAnonymize(!value);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleLogout = () => {
+    clearToken();
+    router.push("/login");
+  };
+
+  const toneOptions = [
+    { value: "gentle", label: "温柔共情" },
+    { value: "inspiring", label: "启发提问" },
+    { value: "professional", label: "专业冷静" },
+    { value: "concise", label: "简洁直接" },
+  ];
+
+  if (loading) {
+    return (
+      <AuthGuard>
+        <div className="min-h-screen bg-[var(--background)] flex items-center justify-center">
+          <div className="animate-pulse text-[var(--muted-foreground)]">加载中...</div>
+        </div>
+      </AuthGuard>
+    );
+  }
+
+  return (
+    <AuthGuard>
+      <div className="min-h-screen bg-[var(--background)]">
+        <header className="sticky top-0 z-10 bg-[var(--background)]/80 backdrop-blur-sm border-b border-[var(--border)]">
+          <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
+            <button
+              onClick={() => router.push("/")}
+              className="flex items-center gap-1.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span className="text-sm">返回</span>
+            </button>
+            <h1 className="text-sm font-medium text-[var(--foreground)]">设置</h1>
+            <div className="w-12" />
+          </div>
+        </header>
+
+        <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
+          {/* AI 语气 */}
+          <section className="bg-white/60 rounded-xl p-5 border border-[var(--border)]">
+            <h3 className="text-sm font-medium text-[var(--foreground)] mb-3">AI 语气风格</h3>
+            <div className="grid grid-cols-2 gap-2">
+              {toneOptions.map((opt) => (
+                <button
+                  key={opt.value}
+                  onClick={() => {
+                    setAiTone(opt.value);
+                    handleSave("ai_tone", opt.value);
+                  }}
+                  className={`px-4 py-3 rounded-xl text-sm border transition-all ${
+                    aiTone === opt.value
+                      ? "border-[var(--primary)] bg-[var(--primary)]/5 text-[var(--primary)] font-medium"
+                      : "border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--primary)]/30"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* 自动引导 */}
+          <section className="bg-white/60 rounded-xl p-5 border border-[var(--border)]">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-medium text-[var(--foreground)]">自动生成思考引导</h3>
+                <p className="text-xs text-[var(--muted-foreground)] mt-1">
+                  写完记录后自动生成 AI 反思问题
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  const next = !autoGuidance;
+                  setAutoGuidance(next);
+                  handleSave("auto_guidance", next);
+                }}
+                className={`relative w-11 h-6 rounded-full transition-colors ${
+                  autoGuidance ? "bg-[var(--primary)]" : "bg-gray-300"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                    autoGuidance ? "translate-x-5" : ""
+                  }`}
+                />
+              </button>
+            </div>
+          </section>
+
+          {/* 脱敏选项（占位：功能开发中） */}
+          <section className="bg-white/60 rounded-xl p-5 border border-[var(--border)] opacity-60">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-medium text-[var(--foreground)]">发送前脱敏</h3>
+                <p className="text-xs text-[var(--muted-foreground)] mt-1">
+                  将记录发给 AI 前替换电话、邮箱等敏感信息（在开发）
+                </p>
+              </div>
+              <button disabled
+                className="relative w-11 h-6 rounded-full bg-gray-300 cursor-not-allowed"
+                title="功能开发中">
+                <span className="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow" />
+              </button>
+            </div>
+          </section>
+
+          {/* 账户 */}
+          <section className="bg-white/60 rounded-xl p-5 border border-[var(--border)]">
+            <h3 className="text-sm font-medium text-[var(--foreground)] mb-3">账户</h3>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-[var(--muted-foreground)]">用户名</span>
+                <span className="text-[var(--foreground)]">{user?.username || "—"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[var(--muted-foreground)]">昵称</span>
+                <span className="text-[var(--foreground)]">{user?.nickname || "—"}</span>
+              </div>
+            </div>
+            <button
+              onClick={handleLogout}
+              className="mt-4 w-full py-2.5 rounded-xl border border-red-200 text-red-500 text-sm
+                hover:bg-red-50 transition-all flex items-center justify-center gap-2"
+            >
+              <LogOut className="w-4 h-4" />
+              退出登录
+            </button>
+          </section>
+        </div>
+      </div>
+    </AuthGuard>
+  );
+}

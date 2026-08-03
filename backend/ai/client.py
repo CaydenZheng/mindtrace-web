@@ -1,0 +1,135 @@
+"""
+ai/client.py — DeepSeek API 客户端
+call_ai(messages) -> str，含重试逻辑
+"""
+from typing import Optional, Tuple
+import httpx
+from config import AI_API_KEY, AI_BASE_URL, AI_MODEL
+
+MAX_RETRIES = 2
+
+
+async def _post_chat(url: str, payload: dict) -> dict:
+    """发起一次 Chat Completion 请求，返回解析后的 JSON"""
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        response = await client.post(
+            url,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {AI_API_KEY}",
+            },
+            json=payload,
+        )
+        return response.json()
+
+
+async def call_ai(messages: list, max_tokens: int = 1024, json_object: bool = False, disable_thinking: bool = False, reasoning_effort: str = "high") -> Optional[str]:
+    """调用 OpenAI 兼容 Chat API，返回 content 字符串
+
+    Args:
+        messages: 对话消息列表
+        max_tokens: 最大输出 token 数。不同功能建议值：
+            - generate/follow_up: 512
+            - summarize/echo: 2048
+            - profile: 2048
+        json_object: 是否启用 response_format=json_object（要求 prompt 含 "json" 字样）
+        disable_thinking: 是否关闭思考模式（deepseek-v4 官方参数 thinking.type=disabled；
+            低复杂度功能开启可避免 reasoning_content 吃满 max_tokens 导致 content 为空）
+        reasoning_effort: 思考强度 low/high/max（官方文档：flash 支持三档，默认 high）
+
+    官方文档要点（https://api-docs.deepseek.com/zh-cn/）：
+    - 思考模式默认开启，reasoning_content 计入 max_tokens 输出预算
+    - 思考模式下 temperature/top_p 不生效（设置不报错但被忽略）
+    - max_tokens 到达上限时 finish_reason=length，content 可能为空或截断
+    - 本函数内置降级：思考模式下若 reasoning 吃满预算导致 content 为空，
+      自动关闭思考模式重试一次（对调用方透明）
+    """
+    if not AI_API_KEY:
+        print("[AI] 未配置 AI_API_KEY")
+        return None
+
+    try:
+        url = f"{AI_BASE_URL}/chat/completions"
+        print(f"[AI] → {url} | model={AI_MODEL} | msgs={len(messages)} | max_tokens={max_tokens} | json_object={json_object} | thinking={'off' if disable_thinking else 'on'} | effort={reasoning_effort}", flush=True)
+
+        payload = {
+            "model": AI_MODEL,
+            "messages": messages,
+            "temperature": 0.7,
+            "max_tokens": max_tokens,
+        }
+        if json_object:
+            payload["response_format"] = {"type": "json_object"}
+        if disable_thinking:
+            payload["thinking"] = {"type": "disabled"}
+        else:
+            payload["reasoning_effort"] = reasoning_effort
+
+        data = await _post_chat(url, payload)
+
+        if data.get("error") or not data.get("choices"):
+            print(f"[AI] 接口报错: {data}", flush=True)
+            return None
+
+        message = data["choices"][0]["message"]
+        content = message.get("content") or ""
+
+        # 降级：思考模式下 reasoning 吃满 max_tokens → content 为空 → 关闭思考重试一次
+        if not content and message.get("reasoning_content") and not disable_thinking:
+            print(f"[AI] reasoning 吃满 max_tokens，关闭思考模式重试", flush=True)
+            payload.pop("reasoning_effort", None)
+            payload["thinking"] = {"type": "disabled"}
+            data = await _post_chat(url, payload)
+            if data.get("error") or not data.get("choices"):
+                print(f"[AI] 降级重试接口报错: {data}", flush=True)
+                return None
+            content = (data["choices"][0]["message"].get("content") or "").strip()
+            if not content:
+                return None
+            print(f"[AI] 降级重试成功（content {len(content)} 字）", flush=True)
+
+        return content
+    except Exception as e:
+        print(f"[AI] 调用失败: {e}", flush=True)
+        return None
+
+
+async def call_ai_with_retry(messages: list, max_tokens: int = 1024, json_object: bool = False, disable_thinking: bool = False, reasoning_effort: str = "high") -> Tuple[Optional[str], int]:
+    """
+    带重试的 AI 调用
+    首次失败 → 重试时添加"请严格按 JSON 格式返回"的提示
+    返回 (content, attempts)
+    
+    Args:
+        messages: 对话消息列表
+        max_tokens: 最大输出 token 数（透传给 call_ai）
+        json_object: 是否启用 response_format=json_object
+        disable_thinking: 是否关闭思考模式（透传给 call_ai）
+        reasoning_effort: 思考强度 low/high/max（透传给 call_ai）
+    """
+    for attempt in range(MAX_RETRIES + 1):
+        result = await call_ai(list(messages), max_tokens=max_tokens, json_object=json_object, disable_thinking=disable_thinking, reasoning_effort=reasoning_effort)  # 拷贝避免累积
+        if result:
+            return result, attempt
+
+        if attempt < MAX_RETRIES:
+            print(f"[AI] 重试 {attempt + 1}/{MAX_RETRIES}", flush=True)
+            messages.append({
+                "role": "user",
+                "content": "请严格按照 JSON 格式返回，不要加任何额外文字。",
+            })
+
+    return None, MAX_RETRIES
+
+
+# ============================================================
+# 各功能的推荐 max_tokens
+# 注：deepseek-v4-flash 为推理模型，输出预算需覆盖 reasoning_content + 正文
+# ============================================================
+TOKENS_GENERATE = 2048    # 生成问题：reasoning + 1主+1-2延伸+focus_topic（1536 仍偏紧）
+TOKENS_FOLLOW_UP = 512    # 追问：关闭推理后 512 足够 15-40 字（保留 512 常量）
+TOKENS_SUMMARIZE = 3072   # 洞察总结：reasoning + mirror+blind_spot+thread+thinker_echo
+TOKENS_ECHO = 3072        # 回响：reasoning + connection+history_snippets+thinker_echo
+TOKENS_KEYWORDS = 256     # 关键词提取：关闭推理后 256 足够
+TOKENS_PROFILE = 3072     # 用户画像：reasoning + trait_description+mental_model
+TOKENS_CONDENSE = 1536    # 长记录概述：reasoning + essence+key_details+raw_moments+unresolved

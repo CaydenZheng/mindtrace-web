@@ -1,0 +1,187 @@
+// src/lib/api-client.ts
+// 统一 API 客户端 — 替代 CloudBase SDK
+// 自动带 JWT header、401 自动跳登录、base URL 可配置
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+
+// ============================================================
+// Token 管理
+// ============================================================
+let _token: string | null = null;
+
+export function getToken(): string | null {
+  if (typeof window === "undefined") return null;
+  if (_token) return _token;
+  _token = localStorage.getItem("mindtrace_token");
+  return _token;
+}
+
+export function setToken(token: string) {
+  _token = token;
+  if (typeof window !== "undefined") {
+    localStorage.setItem("mindtrace_token", token);
+  }
+}
+
+export function clearToken() {
+  _token = null;
+  if (typeof window !== "undefined") {
+    localStorage.removeItem("mindtrace_token");
+  }
+}
+
+// ============================================================
+// 请求基类
+// ============================================================
+class ApiError extends Error {
+  status: number;
+  data: any;
+
+  constructor(status: number, data: any) {
+    super(`API ${status}: ${JSON.stringify(data)}`);
+    this.status = status;
+    this.data = data;
+  }
+}
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: any,
+  options?: { rawResponse?: boolean },
+): Promise<T> {
+  const url = `${API_BASE_URL}${path}`;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+
+  // 自动带 JWT
+  const token = getToken();
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const config: RequestInit = {
+    method,
+    headers,
+  };
+
+  if (body && method !== "GET") {
+    config.body = JSON.stringify(body);
+  }
+
+  try {
+    const response = await fetch(url, config);
+
+    // 401 → 自动跳登录
+    if (response.status === 401 || response.status === 403) {
+      clearToken();
+      // 仅浏览器环境跳转
+      if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
+        window.location.href = "/login";
+      }
+      throw new ApiError(response.status, { detail: "Unauthorized" });
+    }
+
+    // 204 No Content
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new ApiError(response.status, data);
+    }
+
+    if (options?.rawResponse) {
+      return data as T;
+    }
+
+    return data as T;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    // 网络错误
+    throw new ApiError(0, { detail: `Network error: ${(error as Error).message}` });
+  }
+}
+
+// ============================================================
+// REST 风格导出
+// ============================================================
+export const api = {
+  get: <T>(path: string) => request<T>("GET", path),
+  post: <T>(path: string, body?: any) => request<T>("POST", path, body),
+  put: <T>(path: string, body?: any) => request<T>("PUT", path, body),
+  delete: <T>(path: string) => request<T>("DELETE", path),
+};
+
+// ============================================================
+// 类型化 API（对应后端各路由）
+// ============================================================
+
+// Auth
+export const authApi = {
+  register: (username: string, password: string, nickname?: string) =>
+    api.post<{ access_token: string; token_type: string; user: any }>(
+      "/api/auth/register",
+      { username, password, nickname },
+    ),
+
+  login: (username: string, password: string) =>
+    api.post<{ access_token: string; token_type: string; user: any }>(
+      "/api/auth/login",
+      { username, password },
+    ),
+
+  me: () => api.get<any>("/api/auth/me"),
+};
+
+// Records (替代旧的 diaries)
+export const recordsApi = {
+  list: (search?: string) =>
+    api.get<any[]>(`/api/records${search ? `?search=${encodeURIComponent(search)}` : ""}`),
+  create: (content: string, title?: string, record_date?: string) =>
+    api.post<any>("/api/records", { content, title: title || "", record_date: record_date || "" }),
+  get: (id: string) => api.get<any>(`/api/records/${id}`),
+  update: (id: string, data: { title?: string; content?: string; record_date?: string }, clearGuidance?: boolean) =>
+    api.put<any>(`/api/records/${id}${clearGuidance ? "?clear_guidance=true" : ""}`, data),
+  delete: (id: string) => api.delete<void>(`/api/records/${id}`),
+  onThisDay: () => api.get<any[]>("/api/records/on-this-day"),
+};
+
+// Think Guidance (替代旧的 thinking)
+export const thinkGuidanceApi = {
+  listByRecord: (recordId: string) =>
+    api.get<any[]>(`/api/think-guidance/record/${recordId}`),
+  get: (id: string) => api.get<any>(`/api/think-guidance/${id}`),
+  answer: (guidanceId: string, questionIndex: number, answer: string) =>
+    api.post<any>(`/api/think-guidance/${guidanceId}/answer`, { question_index: questionIndex, answer }),
+  summarize: (guidanceId: string) =>
+    api.post<any>(`/api/think-guidance/${guidanceId}/summarize`, {}),
+};
+
+// Echo (新增)
+export const echoApi = {
+  listByRecord: (recordId: string) =>
+    api.get<any[]>(`/api/echo/record/${recordId}`),
+  get: (id: string) => api.get<any>(`/api/echo/${id}`),
+  generate: (recordId: string) =>
+    api.post<any>(`/api/echo/generate/${recordId}`),
+};
+
+// Preferences (替代旧的 settings)
+export const preferencesApi = {
+  update: (data: { ai_tone?: string; auto_guidance?: boolean; anonymize?: boolean }) =>
+    api.put<any>("/api/auth/preferences", data),
+};
+
+// Profile
+export const profileApi = {
+  get: () => api.get<any>("/api/profile"),
+  update: (data: { trait_description?: string; mental_model?: any }) =>
+    api.put<any>("/api/profile", data),
+  refresh: () => api.post<any>("/api/profile/refresh"),
+};
+
+export { ApiError };
