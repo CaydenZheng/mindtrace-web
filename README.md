@@ -128,7 +128,7 @@ npm run dev                 # http://localhost:3000
 **常用验证**：
 
 ```bash
-cd backend && python -m pytest -q                       # 后端测试（51 个用例）
+cd backend && python -m pytest -q                       # 后端测试（53 个用例）
 python -m py_compile $(find backend -name '*.py' -not -path '*__pycache__*')  # 后端语法
 npx tsc --noEmit                                        # 前端类型
 ```
