@@ -123,6 +123,40 @@ class TestRecords:
         resp = client.get(f"/api/records/{record_id}", headers={"Authorization": f"Bearer {token}"})
         assert resp.status_code == 404
 
+    def test_pagination_limit_offset(self, auth_client, create_record):
+        """分页：limit/offset 生效且返回 X-Total-Count；不传 limit 保持全量（兼容）"""
+        for i in range(5):
+            create_record(f"第{i+1}条记录内容，足够长。", record_date=f"2026-08-0{i+1}")
+
+        # 分页：每页 2 条
+        page1 = auth_client.get("/api/records?limit=2&offset=0")
+        assert page1.status_code == 200
+        assert len(page1.json()) == 2
+        assert page1.headers.get("X-Total-Count") == "5"
+
+        # 第二页：跳过前 2 条
+        page2 = auth_client.get("/api/records?limit=2&offset=2")
+        assert len(page2.json()) == 2
+        assert page2.headers.get("X-Total-Count") == "5"
+        # 与第一页无重复
+        ids1 = {r["id"] for r in page1.json()}
+        ids2 = {r["id"] for r in page2.json()}
+        assert ids1.isdisjoint(ids2)
+
+        # 越界偏移：返回空列表
+        beyond = auth_client.get("/api/records?limit=2&offset=99")
+        assert beyond.json() == []
+
+        # 不传 limit：全量返回（旧客户端兼容）
+        all_records = auth_client.get("/api/records")
+        assert len(all_records.json()) == 5
+        assert "X-Total-Count" not in all_records.headers
+
+        # 分页 + 搜索组合
+        filtered = auth_client.get("/api/records?search=第3条&limit=1&offset=0")
+        assert len(filtered.json()) == 1
+        assert filtered.headers.get("X-Total-Count") == "1"
+
 
 # ============================================================
 # think-guidance 主流程（AI mock）

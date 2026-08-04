@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status, Query, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, status, Query, BackgroundTasks, Response
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -56,17 +56,30 @@ def _guidance_id_set(db: Session, user_id: str, record_ids: List[str]) -> set:
 @router.get("", response_model=List[RecordOut])
 def list_records(
     search: Optional[str] = Query(None, description="搜索关键词"),
+    limit: Optional[int] = Query(None, ge=1, le=200, description="每页数量；不传则返回全部（兼容旧客户端）"),
+    offset: int = Query(0, ge=0, description="偏移量"),
+    response: Response = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """获取当前用户的所有记录（支持关键词搜索）"""
+    """获取当前用户的所有记录（支持关键词搜索与分页）
+
+    分页时返回 X-Total-Count 响应头（总数），前端据此判断是否还有更多。
+    """
     query = db.query(Record).filter(
         Record.user_id == current_user.id,
         Record.is_deleted == False,
     )
     if search:
         query = query.filter(Record.content.contains(search))
-    records = query.order_by(Record.record_date.desc(), Record.created_at.desc()).all()
+
+    order = (Record.record_date.desc(), Record.created_at.desc())
+    if limit is not None:
+        response.headers["X-Total-Count"] = str(query.count())
+        records = query.order_by(*order).offset(offset).limit(limit).all()
+    else:
+        records = query.order_by(*order).all()
+
     guidance_ids = _guidance_id_set(db, current_user.id, [r.id for r in records])
     return [_to_out(r, r.id in guidance_ids) for r in records]
 
