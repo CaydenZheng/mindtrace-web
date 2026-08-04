@@ -1,0 +1,199 @@
+"""
+test_health.py — 健康检查 + 关键路由冒烟（不依赖真实 AI API key）
+覆盖：/api/health、auth 注册登录、records CRUD、think-guidance 主流程（AI 调用 mock）
+"""
+import pytest
+
+# ============================================================
+# 健康检查
+# ============================================================
+
+class TestHealth:
+    def test_health_ok(self, client):
+        resp = client.get("/api/health")
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "ok"
+
+
+# ============================================================
+# 认证
+# ============================================================
+
+class TestAuth:
+    def test_register_and_me(self, client):
+        resp = client.post(
+            "/api/auth/register",
+            json={"username": "alice", "password": "pass1234"},
+        )
+        assert resp.status_code == 201
+        token = resp.json()["access_token"]
+        assert token
+
+        me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+        assert me.status_code == 200
+        assert me.json()["username"] == "alice"
+
+    def test_duplicate_register_conflict(self, auth_client, client):
+        resp = client.post(
+            "/api/auth/register",
+            json={"username": "tester", "password": "pass1234"},
+        )
+        assert resp.status_code == 409
+
+    def test_login_wrong_password(self, client):
+        client.post("/api/auth/register", json={"username": "bob", "password": "pass1234"})
+        resp = client.post("/api/auth/login", json={"username": "bob", "password": "wrongpass"})
+        assert resp.status_code == 401
+
+    def test_me_without_token_401(self, client):
+        # HTTPBearer(auto_error) 缺 header 时返回 403（FastAPI 默认行为）
+        assert client.get("/api/auth/me").status_code == 403
+
+
+# ============================================================
+# 记录 CRUD
+# ============================================================
+
+class TestRecords:
+    def test_crud_flow(self, auth_client, create_record):
+        record_id, _ = create_record("加班到深夜，回家路上很安静。", title="加班的一天")
+
+        # 列表
+        lst = auth_client.get("/api/records")
+        assert lst.status_code == 200
+        assert any(r["id"] == record_id for r in lst.json())
+
+        # 单条
+        got = auth_client.get(f"/api/records/{record_id}")
+        assert got.status_code == 200
+        assert got.json()["content"] == "加班到深夜，回家路上很安静。"
+
+        # 更新
+        upd = auth_client.put(
+            f"/api/records/{record_id}",
+            json={"content": "改过的内容，依然很长。"},
+        )
+        assert upd.status_code == 200
+        assert upd.json()["content"] == "改过的内容，依然很长。"
+
+        # 删除（软删除）
+        assert auth_client.delete(f"/api/records/{record_id}").status_code == 204
+        assert auth_client.get(f"/api/records/{record_id}").status_code == 404
+
+    def test_other_user_record_404(self, auth_client, create_record, client):
+        record_id, _ = create_record("别人的记录内容，长度足够。")
+        # 注册第二个用户，无法访问第一个用户的记录
+        client.post("/api/auth/register", json={"username": "other", "password": "pass1234"})
+        token = client.post("/api/auth/login", json={"username": "other", "password": "pass1234"}).json()["access_token"]
+        resp = client.get(f"/api/records/{record_id}", headers={"Authorization": f"Bearer {token}"})
+        assert resp.status_code == 404
+
+
+# ============================================================
+# think-guidance 主流程（AI mock）
+# ============================================================
+
+V3_GOOD_JSON = (
+    '{"main_question": {"text": "加班到深夜让你疲惫，但那份平静是从哪里来的？", "style": "explore"}, '
+    '"extended_questions": [], "focus_topic": "加班与平静", "reasoning": "smoke"}'
+)
+FOLLOW_UP_JSON = '{"content": {"text": "你说的平静，具体是在哪个瞬间出现的？"}}'
+SUMMARIZE_JSON = (
+    '{"content": {"mirror": "你看见了加班带来的疲惫与平静并存。", '
+    '"blind_spot": "你很少提起白天发生的具体事情。", '
+    '"thread": "你过去也多次在深夜记录。", "thinker_echo": null}}'
+)
+
+
+class TestThinkGuidanceFlow:
+    def test_generate_answer_followup_summarize(self, auth_client, create_record, monkeypatch):
+        async def fake_ai(messages, **kwargs):
+            return V3_GOOD_JSON, 0
+        monkeypatch.setattr("routers.ai.call_ai_with_retry", fake_ai)
+
+        record_id, _ = create_record("加班到深夜，回家路上很安静，但内心有一种平静。")
+
+        # 生成思考引导（AI mock → 正常解析入库）
+        resp = auth_client.post("/api/ai/generate-questions", json={"record_id": record_id})
+        assert resp.status_code == 200, resp.text
+        data = resp.json()
+        assert data["status"] == "pending"
+        assert len(data["questions"]) == 1
+        assert "加班" in data["questions"][0]["text"]
+        assert data["harness_score"] == pytest.approx(1.0)
+        guidance_id = data["id"]
+
+        # 回答第一个问题
+        ans = auth_client.post(
+            f"/api/think-guidance/{guidance_id}/answer",
+            json={"question_index": 0, "answer": "平静来自深夜的独处。"},
+        )
+        assert ans.status_code == 200
+        assert ans.json()["status"] == "answered"
+        assert ans.json()["questions"][0]["answer"] == "平静来自深夜的独处。"
+
+        # 追问（单问句校验）
+        async def fake_follow_up(messages, **kwargs):
+            return FOLLOW_UP_JSON, 0
+        monkeypatch.setattr("routers.ai.call_ai_with_retry", fake_follow_up)
+
+        fu = auth_client.post(
+            "/api/ai/analyze-answer",
+            json={"guidance_id": guidance_id, "action": "follow_up"},
+        )
+        assert fu.status_code == 200, fu.text
+        assert fu.json()["action"] == "follow_up"
+        assert fu.json()["content"] == "你说的平静，具体是在哪个瞬间出现的？"
+
+        # 洞察总结
+        async def fake_summarize(messages, **kwargs):
+            return SUMMARIZE_JSON, 0
+        monkeypatch.setattr("routers.ai.call_ai_with_retry", fake_summarize)
+
+        sm = auth_client.post(
+            "/api/ai/analyze-answer",
+            json={"guidance_id": guidance_id, "action": "summarize"},
+        )
+        assert sm.status_code == 200, sm.text
+        content = sm.json()["content"]
+        assert content["mirror"].startswith("你看见了加班")
+        assert content["blind_spot"]
+        assert content["thread"]
+
+        # 状态流转核对
+        detail = auth_client.get(f"/api/think-guidance/{guidance_id}")
+        assert detail.json()["status"] == "summarized"
+
+    def test_guidance_not_found_404(self, auth_client):
+        resp = auth_client.post(
+            "/api/ai/analyze-answer",
+            json={"guidance_id": "no-such-id", "action": "follow_up"},
+        )
+        assert resp.status_code == 404
+
+    def test_generate_ai_failure_falls_back(self, auth_client, create_record, monkeypatch):
+        async def fake_ai(messages, **kwargs):
+            return None, 2
+        monkeypatch.setattr("routers.ai.call_ai_with_retry", fake_ai)
+
+        record_id, _ = create_record("加班到深夜，回家路上很安静，但内心有一种平静。")
+        resp = auth_client.post("/api/ai/generate-questions", json={"record_id": record_id})
+        # AI 失败 → 兜底问题仍可用（记录正常生成）
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["questions"][0]["text"]
+
+
+# ============================================================
+# AI 未配置（W1.4）：端点返回 503 明确错误而非静默兜底
+# ============================================================
+
+class TestAINotConfigured:
+    def test_generate_questions_503_without_key(self, auth_client, create_record, monkeypatch):
+        import ai.client as ai_client
+        # 强制密钥为空 → 真实调用链抛 AINotConfiguredError → 503（不静默兑底）
+        monkeypatch.setattr(ai_client, "AI_API_KEY", "")
+
+        record_id, _ = create_record("加班到深夜，回家路上很安静，但内心有一种平静。")
+        resp = auth_client.post("/api/ai/generate-questions", json={"record_id": record_id})
+        assert resp.status_code == 503
+        assert "AI_API_KEY" in resp.json()["detail"]
