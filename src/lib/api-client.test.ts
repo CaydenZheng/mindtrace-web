@@ -8,6 +8,7 @@ import {
   setToken,
   clearToken,
   ApiError,
+  recordsApi,
 } from "./api-client";
 
 // ---- 工具 ----
@@ -165,5 +166,33 @@ describe("request 请求基类", () => {
     await api.delete("/api/records/abc");
     expect(fetchMock.mock.calls[1][0]).toBe("/api/records/abc");
     expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
+  });
+
+  it("withTotal 时解析 X-Total-Count 返回 { items, total }", async () => {
+    fetchMock.mockResolvedValue({
+      status: 200,
+      ok: true,
+      headers: new Headers({ "X-Total-Count": "137" }),
+      json: async () => [{ id: "1" }],
+    } as Response);
+
+    const page = await recordsApi.list(undefined, 20, 40);
+    expect(page.items).toHaveLength(1);
+    expect(page.total).toBe(137);
+
+    const url = fetchMock.mock.calls[0][0] as string;
+    expect(url).toContain("limit=20");
+    expect(url).toContain("offset=40");
+  });
+
+  it("无 limit 时保持数组返回（旧行为）", async () => {
+    fetchMock.mockResolvedValue(mockResponse(200, [{ id: "1" }, { id: "2" }]));
+
+    const all = await recordsApi.list();
+    expect(Array.isArray(all)).toBe(true);
+    expect(all).toHaveLength(2);
+    expect((fetchMock.mock.calls[0][0] as string).includes("limit")).toBe(
+      false,
+    );
   });
 });

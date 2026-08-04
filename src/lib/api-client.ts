@@ -48,7 +48,7 @@ async function request<T>(
   method: string,
   path: string,
   body?: any,
-  options?: { rawResponse?: boolean },
+  options?: { rawResponse?: boolean; withTotal?: boolean },
 ): Promise<T> {
   const url = `${API_BASE_URL}${path}`;
   const headers: Record<string, string> = {
@@ -97,8 +97,10 @@ async function request<T>(
       throw new ApiError(response.status, data);
     }
 
-    if (options?.rawResponse) {
-      return data as T;
+    if (options?.withTotal) {
+      // 分页：附带总数（X-Total-Count），调用方据此判断是否还有更多
+      const total = Number(response.headers.get("X-Total-Count") || 0);
+      return { items: data, total } as T;
     }
 
     return data as T;
@@ -115,7 +117,8 @@ async function request<T>(
 // REST 风格导出
 // ============================================================
 export const api = {
-  get: <T>(path: string) => request<T>("GET", path),
+  get: <T>(path: string, body?: any, options?: { withTotal?: boolean }) =>
+    request<T>("GET", path, body, options),
   post: <T>(path: string, body?: any) => request<T>("POST", path, body),
   put: <T>(path: string, body?: any) => request<T>("PUT", path, body),
   delete: <T>(path: string, body?: any) => request<T>("DELETE", path, body),
@@ -146,15 +149,35 @@ export const authApi = {
 };
 
 // Records (替代旧的 diaries)
+function listRecords<T = any[]>(search?: string): Promise<T>;
+function listRecords<T = any[]>(
+  search: string | undefined,
+  limit: number,
+  offset: number,
+): Promise<{ items: T; total: number }>;
+function listRecords<T = any[]>(
+  search?: string,
+  limit?: number,
+  offset?: number,
+): Promise<any> {
+  const params = new URLSearchParams();
+  if (search) params.set("search", search);
+  if (limit !== undefined) params.set("limit", String(limit));
+  if (offset !== undefined) params.set("offset", String(offset));
+  const qs = params.toString();
+  if (limit !== undefined) {
+    // 分页模式：返回 { items, total }
+    return api.get<{ items: T; total: number }>(
+      `/api/records${qs ? `?${qs}` : ""}`,
+      undefined,
+      { withTotal: true },
+    );
+  }
+  return api.get<T>(`/api/records${qs ? `?${qs}` : ""}`);
+}
+
 export const recordsApi = {
-  list: (search?: string, limit?: number, offset?: number) => {
-    const params = new URLSearchParams();
-    if (search) params.set("search", search);
-    if (limit !== undefined) params.set("limit", String(limit));
-    if (offset !== undefined) params.set("offset", String(offset));
-    const qs = params.toString();
-    return api.get<any[]>(`/api/records${qs ? `?${qs}` : ""}`);
-  },
+  list: listRecords,
   create: (content: string, title?: string, record_date?: string) =>
     api.post<any>("/api/records", {
       content,

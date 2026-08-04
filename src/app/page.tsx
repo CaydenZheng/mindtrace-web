@@ -26,24 +26,67 @@ interface RecordItem {
   has_guidance?: boolean;
 }
 
+// 分页大小（无限滚动每页条数）
+const PAGE_SIZE = 20;
+
 export default function HomePage() {
   const router = useRouter();
   const [records, setRecords] = useState<RecordItem[]>([]);
   const [onThisDay, setOnThisDay] = useState<RecordItem[]>([]);
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [total, setTotal] = useState(0);
   const [calendarMonth, setCalendarMonth] = useState(new Date().getMonth());
   const [calendarYear, setCalendarYear] = useState(new Date().getFullYear());
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  // 是否还有更多（总数 > 已加载）
+  const hasMore = records.length < total;
+
+  const loadMore = async () => {
+    if (loadingMore || loading || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await recordsApi.list<RecordItem[]>(
+        undefined,
+        PAGE_SIZE,
+        records.length,
+      );
+      setRecords((prev) => [...prev, ...page.items]);
+      setTotal(page.total);
+    } catch (err) {
+      console.error("加载更多失败:", err);
+      showError("加载更多失败，请重试");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  // 滚动触底（sentinel 进入视口）→ 加载下一页
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) loadMore();
+      },
+      { rootMargin: "300px" }, // 提前 300px 预加载，滚动更顺滑
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [loading, hasMore, records.length]);
 
   useEffect(() => {
     (async () => {
       try {
-        const [recs, otd, u] = await Promise.all([
-          recordsApi.list(),
+        const [page, otd, u] = await Promise.all([
+          recordsApi.list<RecordItem[]>(undefined, PAGE_SIZE, 0),
           recordsApi.onThisDay().catch(() => []),
           authApi.me().catch(() => null),
         ]);
-        setRecords(recs.slice(0, 30));
+        setRecords(page.items);
+        setTotal(page.total);
         setOnThisDay(otd);
         setUser(u);
       } catch (err) {
@@ -469,6 +512,24 @@ export default function HomePage() {
                       </div>
                     );
                   })}
+                {/* 无限滚动：触底哨兵 + 加载状态 */}
+                {!loading && Object.keys(groupedRecords).length > 0 && (
+                  <div ref={sentinelRef} className="py-6 text-center">
+                    {loadingMore ? (
+                      <span className="text-[13px] text-[var(--muted-foreground)]/50 animate-pulse">
+                        加载中...
+                      </span>
+                    ) : !hasMore ? (
+                      <span className="text-[12px] text-[var(--muted-foreground)]/35">
+                        · 已经到底啦 ·
+                      </span>
+                    ) : (
+                      <span className="text-[13px] text-[var(--muted-foreground)]/40">
+                        向下滚动加载更多
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </section>

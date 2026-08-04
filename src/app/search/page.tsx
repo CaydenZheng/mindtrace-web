@@ -29,7 +29,7 @@ export default function SearchPage() {
     setSearching(true);
     setSearched(true);
     try {
-      const data = await recordsApi.list(q.trim());
+      const data = await recordsApi.list<any[]>(q.trim());
       setResults(data);
     } catch (err) {
       console.error("搜索失败:", err);
@@ -88,8 +88,12 @@ export default function SearchPage() {
           ) : searched && results.length === 0 ? (
             <div className="text-center py-12">
               <SearchIcon className="w-10 h-10 text-[var(--muted-foreground)]/20 mx-auto mb-3" />
-              <p className="text-sm text-[var(--muted-foreground)]">没有找到相关记录</p>
-              <p className="text-xs text-[var(--muted-foreground)]/60 mt-1">换个关键词试试</p>
+              <p className="text-sm text-[var(--muted-foreground)]">
+                没有找到相关记录
+              </p>
+              <p className="text-xs text-[var(--muted-foreground)]/60 mt-1">
+                换个关键词试试
+              </p>
             </div>
           ) : (
             <div className="space-y-3">
