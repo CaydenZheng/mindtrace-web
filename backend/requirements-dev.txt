@@ -1,0 +1,6 @@
+# 开发/测试依赖（第 2 层交付：golden tests 基座）
+# 安装：pip install -r requirements-dev.txt
+-r requirements.txt
+
+# 测试框架
+pytest==8.4.2
