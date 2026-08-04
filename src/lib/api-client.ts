@@ -77,7 +77,10 @@ async function request<T>(
     if (response.status === 401 || response.status === 403) {
       clearToken();
       // 仅浏览器环境跳转
-      if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
+      if (
+        typeof window !== "undefined" &&
+        !window.location.pathname.includes("/login")
+      ) {
         window.location.href = "/login";
       }
       throw new ApiError(response.status, { detail: "Unauthorized" });
@@ -102,7 +105,9 @@ async function request<T>(
   } catch (error) {
     if (error instanceof ApiError) throw error;
     // 网络错误
-    throw new ApiError(0, { detail: `Network error: ${(error as Error).message}` });
+    throw new ApiError(0, {
+      detail: `Network error: ${(error as Error).message}`,
+    });
   }
 }
 
@@ -113,7 +118,7 @@ export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body?: any) => request<T>("POST", path, body),
   put: <T>(path: string, body?: any) => request<T>("PUT", path, body),
-  delete: <T>(path: string) => request<T>("DELETE", path),
+  delete: <T>(path: string, body?: any) => request<T>("DELETE", path, body),
 };
 
 // ============================================================
@@ -135,17 +140,37 @@ export const authApi = {
     ),
 
   me: () => api.get<any>("/api/auth/me"),
+  export: () => api.get<any>("/api/auth/export"),
+  deleteAccount: (password: string) =>
+    api.delete<any>("/api/auth/account", { password }),
 };
 
 // Records (替代旧的 diaries)
 export const recordsApi = {
-  list: (search?: string) =>
-    api.get<any[]>(`/api/records${search ? `?search=${encodeURIComponent(search)}` : ""}`),
+  list: (search?: string, limit?: number, offset?: number) => {
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    if (limit !== undefined) params.set("limit", String(limit));
+    if (offset !== undefined) params.set("offset", String(offset));
+    const qs = params.toString();
+    return api.get<any[]>(`/api/records${qs ? `?${qs}` : ""}`);
+  },
   create: (content: string, title?: string, record_date?: string) =>
-    api.post<any>("/api/records", { content, title: title || "", record_date: record_date || "" }),
+    api.post<any>("/api/records", {
+      content,
+      title: title || "",
+      record_date: record_date || "",
+    }),
   get: (id: string) => api.get<any>(`/api/records/${id}`),
-  update: (id: string, data: { title?: string; content?: string; record_date?: string }, clearGuidance?: boolean) =>
-    api.put<any>(`/api/records/${id}${clearGuidance ? "?clear_guidance=true" : ""}`, data),
+  update: (
+    id: string,
+    data: { title?: string; content?: string; record_date?: string },
+    clearGuidance?: boolean,
+  ) =>
+    api.put<any>(
+      `/api/records/${id}${clearGuidance ? "?clear_guidance=true" : ""}`,
+      data,
+    ),
   delete: (id: string) => api.delete<void>(`/api/records/${id}`),
   onThisDay: () => api.get<any[]>("/api/records/on-this-day"),
 };
@@ -156,7 +181,10 @@ export const thinkGuidanceApi = {
     api.get<any[]>(`/api/think-guidance/record/${recordId}`),
   get: (id: string) => api.get<any>(`/api/think-guidance/${id}`),
   answer: (guidanceId: string, questionIndex: number, answer: string) =>
-    api.post<any>(`/api/think-guidance/${guidanceId}/answer`, { question_index: questionIndex, answer }),
+    api.post<any>(`/api/think-guidance/${guidanceId}/answer`, {
+      question_index: questionIndex,
+      answer,
+    }),
   summarize: (guidanceId: string) =>
     api.post<any>(`/api/think-guidance/${guidanceId}/summarize`, {}),
 };
@@ -172,8 +200,11 @@ export const echoApi = {
 
 // Preferences (替代旧的 settings)
 export const preferencesApi = {
-  update: (data: { ai_tone?: string; auto_guidance?: boolean; anonymize?: boolean }) =>
-    api.put<any>("/api/auth/preferences", data),
+  update: (data: {
+    ai_tone?: string;
+    auto_guidance?: boolean;
+    anonymize?: boolean;
+  }) => api.put<any>("/api/auth/preferences", data),
 };
 
 // Profile

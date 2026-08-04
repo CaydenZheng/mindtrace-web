@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, LogOut } from "lucide-react";
+import { ArrowLeft, LogOut, Download, Trash2 } from "lucide-react";
 import { AuthGuard } from "@/app/components/AuthGuard";
 import { authApi, preferencesApi, clearToken } from "@/lib/api-client";
 import { showError } from "@/lib/toast-utils";
@@ -23,11 +23,11 @@ export default function SettingsPage() {
         setUser(u);
         const prefs = u.preferences || {};
         setAiTone(prefs.ai_tone || "gentle");
-        setAutoGuidance(prefs.auto_guidance === true);  // Q10a：默认关闭
+        setAutoGuidance(prefs.auto_guidance === true); // Q10a：默认关闭
         setAnonymize(prefs.anonymize || false);
       } catch (err) {
         console.error("加载设置失败:", err);
-      showError("加载设置失败");
+        showError("加载设置失败");
       } finally {
         setLoading(false);
       }
@@ -54,6 +54,40 @@ export default function SettingsPage() {
     router.push("/login");
   };
 
+  const handleExport = async () => {
+    try {
+      const data = await authApi.export();
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `mindtrace-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("导出失败:", err);
+      showError("导出失败，请重试");
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    const confirmed = window.confirm(
+      "注销账号将永久删除全部记录、回响与画像，此操作不可恢复。确定继续吗？",
+    );
+    if (!confirmed) return;
+    const password = window.prompt("请输入密码确认注销");
+    if (!password) return;
+    try {
+      await authApi.deleteAccount(password);
+      clearToken();
+      router.push("/login");
+    } catch (err: any) {
+      showError(err?.data?.detail || "注销失败，请重试");
+    }
+  };
+
   const toneOptions = [
     { value: "gentle", label: "温柔共情" },
     { value: "inspiring", label: "启发提问" },
@@ -65,7 +99,9 @@ export default function SettingsPage() {
     return (
       <AuthGuard>
         <div className="min-h-screen bg-[var(--background)] flex items-center justify-center">
-          <div className="animate-pulse text-[var(--muted-foreground)]">加载中...</div>
+          <div className="animate-pulse text-[var(--muted-foreground)]">
+            加载中...
+          </div>
         </div>
       </AuthGuard>
     );
@@ -83,7 +119,9 @@ export default function SettingsPage() {
               <ArrowLeft className="w-4 h-4" />
               <span className="text-sm">返回</span>
             </button>
-            <h1 className="text-sm font-medium text-[var(--foreground)]">设置</h1>
+            <h1 className="text-sm font-medium text-[var(--foreground)]">
+              设置
+            </h1>
             <div className="w-12" />
           </div>
         </header>
@@ -91,7 +129,9 @@ export default function SettingsPage() {
         <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
           {/* AI 语气 */}
           <section className="bg-white/60 rounded-xl p-5 border border-[var(--border)]">
-            <h3 className="text-sm font-medium text-[var(--foreground)] mb-3">AI 语气风格</h3>
+            <h3 className="text-sm font-medium text-[var(--foreground)] mb-3">
+              AI 语气风格
+            </h3>
             <div className="grid grid-cols-2 gap-2">
               {toneOptions.map((opt) => (
                 <button
@@ -116,7 +156,9 @@ export default function SettingsPage() {
           <section className="bg-white/60 rounded-xl p-5 border border-[var(--border)]">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-medium text-[var(--foreground)]">自动生成思考引导</h3>
+                <h3 className="text-sm font-medium text-[var(--foreground)]">
+                  自动生成思考引导
+                </h3>
                 <p className="text-xs text-[var(--muted-foreground)] mt-1">
                   写完记录后自动生成 AI 反思问题
                 </p>
@@ -144,14 +186,18 @@ export default function SettingsPage() {
           <section className="bg-white/60 rounded-xl p-5 border border-[var(--border)] opacity-60">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-medium text-[var(--foreground)]">发送前脱敏</h3>
+                <h3 className="text-sm font-medium text-[var(--foreground)]">
+                  发送前脱敏
+                </h3>
                 <p className="text-xs text-[var(--muted-foreground)] mt-1">
                   将记录发给 AI 前替换电话、邮箱等敏感信息（在开发）
                 </p>
               </div>
-              <button disabled
+              <button
+                disabled
                 className="relative w-11 h-6 rounded-full bg-gray-300 cursor-not-allowed"
-                title="功能开发中">
+                title="功能开发中"
+              >
                 <span className="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow" />
               </button>
             </div>
@@ -159,15 +205,21 @@ export default function SettingsPage() {
 
           {/* 账户 */}
           <section className="bg-white/60 rounded-xl p-5 border border-[var(--border)]">
-            <h3 className="text-sm font-medium text-[var(--foreground)] mb-3">账户</h3>
+            <h3 className="text-sm font-medium text-[var(--foreground)] mb-3">
+              账户
+            </h3>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-[var(--muted-foreground)]">用户名</span>
-                <span className="text-[var(--foreground)]">{user?.username || "—"}</span>
+                <span className="text-[var(--foreground)]">
+                  {user?.username || "—"}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--muted-foreground)]">昵称</span>
-                <span className="text-[var(--foreground)]">{user?.nickname || "—"}</span>
+                <span className="text-[var(--foreground)]">
+                  {user?.nickname || "—"}
+                </span>
               </div>
             </div>
             <button
@@ -177,6 +229,22 @@ export default function SettingsPage() {
             >
               <LogOut className="w-4 h-4" />
               退出登录
+            </button>
+            <button
+              onClick={handleExport}
+              className="mt-2 w-full py-2.5 rounded-xl border border-[var(--border)] text-[var(--muted-foreground)] text-sm
+                hover:border-[var(--primary)]/30 hover:text-[var(--foreground)] transition-all flex items-center justify-center gap-2"
+            >
+              <Download className="w-4 h-4" />
+              导出全部数据
+            </button>
+            <button
+              onClick={handleDeleteAccount}
+              className="mt-2 w-full py-2.5 rounded-xl border border-red-200 text-red-500 text-sm
+                hover:bg-red-50 transition-all flex items-center justify-center gap-2"
+            >
+              <Trash2 className="w-4 h-4" />
+              注销账号
             </button>
           </section>
         </div>
