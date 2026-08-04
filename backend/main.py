@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from config import CORS_ORIGINS, AI_API_KEY
+from config import CORS_ORIGINS, AI_API_KEY, SENTRY_DSN
 from database import engine
 from ai.client import AINotConfiguredError
 from routers import (
@@ -30,6 +30,15 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
 )
 logger = logging.getLogger("mindtrace")
+
+# ---- 可选 Sentry 错误监控（配置 SENTRY_DSN 后启用；未配置则全部上报为 no-op）----
+if SENTRY_DSN:
+    import sentry_sdk
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        traces_sample_rate=0.1,
+        environment="production",
+    )
 
 app = FastAPI(
     title="MindTrace API",
@@ -58,8 +67,13 @@ async def validation_exception_handler(request, exc: RequestValidationError):
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request, exc: Exception):
-    """全局兜底：记日志 + 脱敏返回，不向客户端泄露堆栈"""
+    """全局兜底：记日志 + 脱敏返回，不向客户端泄露堆栈；Sentry 上报（若已配置）"""
     logger.exception("未处理异常: %s %s", request.method, request.url.path)
+    try:
+        import sentry_sdk
+        sentry_sdk.capture_exception(exc)
+    except Exception:
+        pass  # Sentry 上报失败不影响主流程
     return JSONResponse(status_code=500, content={"detail": "服务器内部错误"})
 
 

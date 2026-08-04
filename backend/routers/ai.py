@@ -181,6 +181,10 @@ async def generate_questions(
 
     # Harness 降级：低分时使用兜底问题
     if eval_result.level == "black" and score < 0.4:
+        import sentry_sdk
+        sentry_sdk.capture_message(
+            f"[AI] 生成问题走兜底（score={score:.2f}）", level="warning"
+        )  # 兜底率指标（未配置 DSN 时为 no-op）
         fb = get_fallback_question()
         questions = [{"text": fb["question"], "style": "perspective"}]
         score = 0.3

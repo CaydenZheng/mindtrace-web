@@ -5,6 +5,7 @@ call_ai(messages) -> str，含重试逻辑
 import logging
 from typing import Optional, Tuple
 import httpx
+import sentry_sdk
 from config import AI_API_KEY, AI_BASE_URL, AI_MODEL
 
 logger = logging.getLogger("mindtrace.ai")  # AI 调用统一日志
@@ -130,6 +131,11 @@ async def call_ai_with_retry(messages: list, max_tokens: int = 1024, json_object
                 "content": "请严格按照 JSON 格式返回，不要加任何额外文字。",
             })
 
+    # 最终失败：Sentry 上报（未配置 DSN 时为 no-op）——AI 故障可观测的关键信号
+    sentry_sdk.capture_message(
+        f"[AI] 调用最终失败（{len(messages)} msgs，{MAX_RETRIES + 1} 次尝试）",
+        level="error",
+    )
     return None, MAX_RETRIES
 
 

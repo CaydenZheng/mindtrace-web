@@ -28,5 +28,8 @@ AI_API_KEY = os.getenv("AI_API_KEY", "")
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.deepseek.com/v1")
 AI_MODEL = os.getenv("AI_MODEL", "deepseek-chat")
 
+# 可选：Sentry 错误监控（P1-9）；留空则不初始化，全部上报为 no-op
+SENTRY_DSN = os.getenv("SENTRY_DSN", "")
+
 # CORS
 CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")

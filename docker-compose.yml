@@ -18,6 +18,8 @@ services:
       AI_BASE_URL: ${AI_BASE_URL:-https://api.deepseek.com/v1}
       AI_MODEL: ${AI_MODEL:-deepseek-v4-flash}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      # 可选：Sentry 错误监控（留空则不启用）
+      SENTRY_DSN: ${SENTRY_DSN:-}
     volumes:
       - mindtrace_data:/data
     restart: unless-stopped
