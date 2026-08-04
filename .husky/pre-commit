@@ -1,0 +1,20 @@
+#!/usr/bin/env sh
+# MindTrace pre-commit 质检线（W3.2）
+# 前端：lint-staged（prettier 格式化暂存文件）→ tsc 全量类型检查
+# 后端：py_compile 全量语法检查 → pytest 全量测试
+# 任一步失败即拦截提交（exit 非 0）
+
+echo "--- [1/4] lint-staged（prettier 格式化）---"
+npx lint-staged || exit 1
+
+echo "--- [2/4] tsc --noEmit（前端类型检查）---"
+npx tsc --noEmit || exit 1
+
+echo "--- [3/4] py_compile（后端语法检查）---"
+cd backend
+python -m py_compile $(find . -name '*.py' -not -path '*__pycache__*') || exit 1
+
+echo "--- [4/4] pytest（后端测试）---"
+python -m pytest -q || exit 1
+
+echo "✓ pre-commit 全部通过"
