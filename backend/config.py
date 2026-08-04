@@ -9,13 +9,21 @@ load_dotenv()
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "sqlite:///./mindtrace.db",  # 开发默认 SQLite，生产改 PostgreSQL
+    "sqlite:///./mindtrace.db",  # 唯一数据形态：SQLite（2026-08-04 决策）
 )
 
-JWT_SECRET = os.getenv("JWT_SECRET", "dev-secret-change-in-production")
+# 必填项（2026-08-04 决策）：无默认值，缺失即拒绝启动，防止默认密钥可伪造 JWT
+JWT_SECRET = os.getenv("JWT_SECRET")
+if not JWT_SECRET:
+    raise RuntimeError(
+        "JWT_SECRET 未配置：请在 .env 中设置 JWT_SECRET（任意长随机字符串，"
+        "可运行 ./setup.sh 自动生成）"
+    )
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 JWT_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "1440"))  # 24h
 
+# 必填项：AI_API_KEY 缺失时不拒绝启动（docs/health 仍可用），
+# 但 AI 调用统一抛 AINotConfiguredError → 503 明确错误（见 ai/client.py、main.py）
 AI_API_KEY = os.getenv("AI_API_KEY", "")
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.deepseek.com/v1")
 AI_MODEL = os.getenv("AI_MODEL", "deepseek-chat")

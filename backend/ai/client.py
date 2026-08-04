@@ -9,6 +9,13 @@ from config import AI_API_KEY, AI_BASE_URL, AI_MODEL
 MAX_RETRIES = 2
 
 
+class AINotConfiguredError(Exception):
+    """AI_API_KEY 未配置时抛出（在 call_ai 的 try 之外），由 main.py 统一转为 503。
+
+    2026-08-04 决策：缺失密钥不再静默返回空串/兑底，而是给前端明确错误。
+    """
+
+
 async def _post_chat(url: str, payload: dict) -> dict:
     """发起一次 Chat Completion 请求，返回解析后的 JSON"""
     async with httpx.AsyncClient(timeout=120.0) as client:
@@ -45,8 +52,9 @@ async def call_ai(messages: list, max_tokens: int = 1024, json_object: bool = Fa
       自动关闭思考模式重试一次（对调用方透明）
     """
     if not AI_API_KEY:
-        print("[AI] 未配置 AI_API_KEY")
-        return None
+        raise AINotConfiguredError(
+            "AI 服务未配置：请在 .env 中设置 AI_API_KEY（AI 相关功能暂不可用）"
+        )
 
     try:
         url = f"{AI_BASE_URL}/chat/completions"

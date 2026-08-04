@@ -5,8 +5,10 @@ MindTrace FastAPI Backend — 主入口
 """
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from config import CORS_ORIGINS
+from ai.client import AINotConfiguredError
 from routers import (
     auth_router,
     records_router,
@@ -22,6 +24,12 @@ app = FastAPI(
     description="日迹 — AI 反思引导个人成长工具的后端服务",
     version="1.0.0",
 )
+
+
+@app.exception_handler(AINotConfiguredError)
+async def ai_not_configured_handler(request, exc: AINotConfiguredError):
+    """AI_API_KEY 未配置 → 503 明确错误（而非静默空串/兑底）"""
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
 
 # CORS — 允许前端跨域
 app.add_middleware(
