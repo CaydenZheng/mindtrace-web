@@ -2,9 +2,12 @@
 ai/client.py — DeepSeek API 客户端
 call_ai(messages) -> str，含重试逻辑
 """
+import logging
 from typing import Optional, Tuple
 import httpx
 from config import AI_API_KEY, AI_BASE_URL, AI_MODEL
+
+logger = logging.getLogger("mindtrace.ai")  # P1-7：AI 调用统一日志
 
 MAX_RETRIES = 2
 
@@ -58,7 +61,7 @@ async def call_ai(messages: list, max_tokens: int = 1024, json_object: bool = Fa
 
     try:
         url = f"{AI_BASE_URL}/chat/completions"
-        print(f"[AI] → {url} | model={AI_MODEL} | msgs={len(messages)} | max_tokens={max_tokens} | json_object={json_object} | thinking={'off' if disable_thinking else 'on'} | effort={reasoning_effort}", flush=True)
+        logger.info("[AI] → %s | model=%s | msgs=%d | max_tokens=%s | json_object=%s | thinking=%s | effort=%s", url, AI_MODEL, len(messages), max_tokens, json_object, "off" if disable_thinking else "on", reasoning_effort)
 
         payload = {
             "model": AI_MODEL,
@@ -76,7 +79,7 @@ async def call_ai(messages: list, max_tokens: int = 1024, json_object: bool = Fa
         data = await _post_chat(url, payload)
 
         if data.get("error") or not data.get("choices"):
-            print(f"[AI] 接口报错: {data}", flush=True)
+            logger.error("[AI] 接口报错: %s", data)
             return None
 
         message = data["choices"][0]["message"]
@@ -84,21 +87,21 @@ async def call_ai(messages: list, max_tokens: int = 1024, json_object: bool = Fa
 
         # 降级：思考模式下 reasoning 吃满 max_tokens → content 为空 → 关闭思考重试一次
         if not content and message.get("reasoning_content") and not disable_thinking:
-            print(f"[AI] reasoning 吃满 max_tokens，关闭思考模式重试", flush=True)
+            logger.warning("[AI] reasoning 吃满 max_tokens，关闭思考模式重试")
             payload.pop("reasoning_effort", None)
             payload["thinking"] = {"type": "disabled"}
             data = await _post_chat(url, payload)
             if data.get("error") or not data.get("choices"):
-                print(f"[AI] 降级重试接口报错: {data}", flush=True)
+                logger.error("[AI] 降级重试接口报错: %s", data)
                 return None
             content = (data["choices"][0]["message"].get("content") or "").strip()
             if not content:
                 return None
-            print(f"[AI] 降级重试成功（content {len(content)} 字）", flush=True)
+            logger.info("[AI] 降级重试成功（content %d 字）", len(content))
 
         return content
     except Exception as e:
-        print(f"[AI] 调用失败: {e}", flush=True)
+        logger.error("[AI] 调用失败: %s", e)
         return None
 
 
@@ -121,7 +124,7 @@ async def call_ai_with_retry(messages: list, max_tokens: int = 1024, json_object
             return result, attempt
 
         if attempt < MAX_RETRIES:
-            print(f"[AI] 重试 {attempt + 1}/{MAX_RETRIES}", flush=True)
+            logger.warning("[AI] 重试 %d/%d", attempt + 1, MAX_RETRIES)
             messages.append({
                 "role": "user",
                 "content": "请严格按照 JSON 格式返回，不要加任何额外文字。",
