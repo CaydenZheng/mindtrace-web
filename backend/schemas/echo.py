@@ -11,6 +11,7 @@ class EchoOut(BaseModel):
     user_id: str
     related_record_ids: List[str] = []
     echo_content: str = ""
+    history_snippets: Optional[List[Dict[str, Any]]] = None
     thinker_quote: Optional[Dict[str, Any]] = None
     harness_score: float = 0.0
     created_at: str

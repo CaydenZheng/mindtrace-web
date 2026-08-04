@@ -480,7 +480,22 @@ async def generate_questions(
 
     # Harness 评估
     keywords = _extract_keywords([{"content": record.content}])
-    eval_result = evaluate_generate_question(raw, keywords, [])
+    # 防连续重复生成（2026-08-04 bug①）：取该用户最近 3 次引导的问题文本参与去重判定，
+    # 此前传空数组导致 is_duplicate 恒为 True，去重惩罚从未生效
+    recent_guidances = (
+        db.query(ThinkGuidance)
+        .filter(ThinkGuidance.user_id == current_user.id)
+        .order_by(ThinkGuidance.created_at.desc())
+        .limit(3)
+        .all()
+    )
+    recent_questions = [
+        q.get("text", "")
+        for g in recent_guidances
+        for q in (g.questions or [])
+    ]
+    recent_questions = [t for t in recent_questions if t]
+    eval_result = evaluate_generate_question(raw, keywords, recent_questions)
 
     parsed = extract_json(raw)
     if parsed and parsed.get("main_question"):

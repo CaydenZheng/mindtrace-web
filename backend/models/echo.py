@@ -16,6 +16,8 @@ class Echo(Base):
     user_id = Column(String(64), nullable=False, index=True)
     related_record_ids = Column(JSON, default=list)  # 关联的历史记录 ID 列表
     echo_content = Column(Text, default="")  # AI 生成的回响内容
+    # history_snippets: [{"date": "2024年3月", "excerpt": "..."}]（AI 生成的历史片段，2026-08-04 起落库）
+    history_snippets = Column(JSON, default=list)
     # thinker_quote: {"quote": "...", "source": "...", "relation": "..."}
     thinker_quote = Column(JSON, default=None)
     harness_score = Column(Float, default=0.0)

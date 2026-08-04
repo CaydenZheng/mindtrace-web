@@ -57,6 +57,7 @@ def _to_out(e: Echo) -> EchoOut:
         user_id=e.user_id,
         related_record_ids=e.related_record_ids or [],
         echo_content=e.echo_content or "",
+        history_snippets=e.history_snippets or [],
         thinker_quote=e.thinker_quote,
         harness_score=e.harness_score or 0.0,
         created_at=fmt_datetime(e.created_at),
@@ -178,16 +179,19 @@ async def generate_echo(
     if parsed:
         echo_content = parsed.get("connection", "")
         thinker_quote = parsed.get("thinker_echo")
+        history_snippets = parsed.get("history_snippets")
         selected_indices = parsed.get("selected_indices")
     elif is_json_truncated(raw):
         # JSON 被截断 → 尝试提取已完成的部分字段
         partial = _try_repair_truncated_json(raw)
         echo_content = partial.get("connection", "") if partial else _extract_plain_text(raw)
         thinker_quote = partial.get("thinker_echo") if partial else None
+        history_snippets = None  # 嵌套数组无法部分修复，走降级
         selected_indices = None
     else:
         echo_content = _extract_plain_text(raw)
         thinker_quote = None
+        history_snippets = None
         selected_indices = None
 
     # 7.1 AI 语义筛选（P0-4）：按 selected_indices 过滤候选，只保留真正相关的
@@ -227,6 +231,19 @@ async def generate_echo(
             print(f"[Echo] connection 超长裁剪: {len(echo_content)}→{len(clipped)} 字")
         echo_content = clipped
 
+    # 7.4 历史片段规范化：仅保留合法条目（date + excerpt 均为字符串）
+    if isinstance(history_snippets, list):
+        history_snippets = [
+            {
+                "date": s.get("date", ""),
+                "excerpt": s.get("excerpt", ""),
+            }
+            for s in history_snippets
+            if isinstance(s, dict) and s.get("excerpt")
+        ]
+    else:
+        history_snippets = []
+
     # 8. 存储回响
     echo = Echo(
         id=str(uuid.uuid4()),
@@ -234,6 +251,7 @@ async def generate_echo(
         user_id=current_user.id,
         related_record_ids=[r.id for r in related_records],
         echo_content=echo_content,
+        history_snippets=history_snippets,
         thinker_quote=thinker_quote,
         harness_score=0.7,
     )
