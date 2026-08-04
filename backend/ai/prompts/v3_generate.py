@@ -6,7 +6,7 @@ ai/prompts/v3_generate.py — 生成思考引导问题 prompt v3
 from ai.templates.types import PromptTemplate
 
 v3_generate_question = PromptTemplate(
-    version="3.0",
+    version="3.1",
     name="generate_question",
     description="基于用户思考记录，生成混合风格的反思引导问题（主问题+延伸问题）",
 
@@ -40,6 +40,11 @@ v3_generate_question = PromptTemplate(
 
 4. **视角 (perspective)**：换个角度重新描述同一件事。
    例："如果我们把这次沉默理解为一种审慎的选择，而非软弱——它在你身上保护了什么？"
+
+5. **口语化 (casual)**：问题要像朋友聊天时说出来的话，避免书面语、生硬术语和翻译腔。
+   好的问题听上去像一个人在想你的事，而不是一段被精心编辑过的文本。
+   例（口语化）："你提到'当时选择了沉默'——那个沉默的几秒钟里，你脑子里闪过了什么？"
+   例（书面语，避免）："请描述你在沉默时刻产生的认知活动。"
 
 风格选择不是随机的——你需要感受用户文字中隐藏的情绪张力，判断此刻哪种风格的提问最能帮用户看见自己。
 </提问风格>
