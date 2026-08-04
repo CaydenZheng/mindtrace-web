@@ -1,0 +1,18 @@
+# 依赖与构建产物
+node_modules/
+.next/
+tsconfig.tsbuildinfo
+
+# 环境与密钥（严禁进镜像）
+.env*
+!.env.example
+
+# 后端与内部文档（前端镜像不需要）
+backend/
+docs/
+
+# 数据与杂项
+*.db
+*.pyc
+.git/
+.vscode/

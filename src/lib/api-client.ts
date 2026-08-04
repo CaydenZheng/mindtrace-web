@@ -1,8 +1,8 @@
 // src/lib/api-client.ts
 // 统一 API 客户端 — 替代 CloudBase SDK
 // 自动带 JWT header、401 自动跳登录、base URL 可配置
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+// 默认同源（Docker 部署经 nginx 代理 /api/）；本地开发在 .env.local 设 NEXT_PUBLIC_API_BASE_URL
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "";
 
 // ============================================================
 // Token 管理

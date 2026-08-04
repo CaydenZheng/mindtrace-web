@@ -2,27 +2,7 @@ version: "3.8"
 
 services:
   # ============================================
-  # PostgreSQL 数据库
-  # ============================================
-  postgres:
-    image: postgres:16-alpine
-    container_name: mindtrace-db
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: mindtrace
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
-  # ============================================
-  # FastAPI 后端
+  # FastAPI 后端（SQLite，数据落 volume；备份=复制文件）
   # ============================================
   backend:
     build:
@@ -30,25 +10,32 @@ services:
       dockerfile: Dockerfile
     container_name: mindtrace-api
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/mindtrace
-      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      DATABASE_URL: sqlite:////data/mindtrace.db
+      JWT_SECRET: ${JWT_SECRET:?缺少 JWT_SECRET：请先运行 ./setup.sh 生成（或手动填入 .env）}
       JWT_ALGORITHM: HS256
       JWT_EXPIRE_MINUTES: "1440"
-      AI_API_KEY: ${AI_API_KEY:-}
+      AI_API_KEY: ${AI_API_KEY:?缺少 AI_API_KEY：请在 .env 中填写 AI API 密钥}
       AI_BASE_URL: ${AI_BASE_URL:-https://api.deepseek.com/v1}
-      AI_MODEL: ${AI_MODEL:-deepseek-chat}
-      CORS_ORIGINS: "http://localhost:3000"
-    ports:
-      - "8000:8000"
-    depends_on:
-      postgres:
-        condition: service_healthy
+      AI_MODEL: ${AI_MODEL:-deepseek-v4-flash}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+    volumes:
+      - mindtrace_data:/data
     restart: unless-stopped
     command: >
       sh -c "alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 8000"
 
   # ============================================
-  # Nginx 反向代理
+  # Next.js 前端（多阶段镜像：build → node 运行）
+  # ============================================
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mindtrace-web
+    restart: unless-stopped
+
+  # ============================================
+  # Nginx 反向代理（80 → 前端；/api/、/docs → 后端）
   # ============================================
   nginx:
     image: nginx:alpine
@@ -59,7 +46,8 @@ services:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
       - backend
+      - frontend
     restart: unless-stopped
 
 volumes:
-  postgres_data:
+  mindtrace_data:
