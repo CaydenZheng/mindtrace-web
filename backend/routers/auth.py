@@ -8,12 +8,18 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from passlib.context import CryptContext
 
 from database import get_db
 from models.user import User
-from schemas.auth import RegisterRequest, LoginRequest, TokenResponse, UserOut, PreferencesUpdate
+from models.record import Record
+from models.think_guidance import ThinkGuidance
+from models.echo import Echo
+from models.ai_evaluation import AIEvaluation
+from models.fault_snapshot import FaultSnapshot
+from schemas.auth import RegisterRequest, LoginRequest, TokenResponse, UserOut, PreferencesUpdate, DeleteAccountRequest
 from middleware.auth import create_jwt_token, get_current_user
 from middleware.rate_limit import rate_limit_auth
 from utils import fmt_datetime
@@ -138,3 +144,70 @@ def update_preferences(
         preferences=current_user.preferences,
         created_at=fmt_datetime(current_user.created_at),
     )
+
+
+# ============================================================
+# 数据导出 / 账号注销（数据自助管理）
+# ============================================================
+
+def _row_to_dict(obj) -> dict:
+    """ORM 行 → 可 JSON 序列化的 dict（datetime 转 ISO 字符串）"""
+    result = {}
+    for col in obj.__table__.columns:
+        value = getattr(obj, col.name)
+        if isinstance(value, datetime):
+            value = value.isoformat()
+        result[col.name] = value
+    return result
+
+
+@router.get("/export")
+def export_data(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """导出当前用户的全部数据（记录/引导/回响），以 JSON 下载"""
+    records = db.query(Record).filter(Record.user_id == current_user.id).all()
+    guidances = db.query(ThinkGuidance).filter(ThinkGuidance.user_id == current_user.id).all()
+    echos = db.query(Echo).filter(Echo.user_id == current_user.id).all()
+
+    data = {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "user": {
+            "username": current_user.username,
+            "nickname": current_user.nickname,
+            "preferences": current_user.preferences or {},
+            "memory": current_user.memory or "",
+            "created_at": fmt_datetime(current_user.created_at),
+        },
+        "records": [_row_to_dict(r) for r in records],
+        "think_guidances": [_row_to_dict(g) for g in guidances],
+        "echos": [_row_to_dict(e) for e in echos],
+    }
+    filename = f"mindtrace-export-{datetime.now(timezone.utc).strftime('%Y%m%d')}.json"
+    return JSONResponse(
+        content=data,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.delete("/account")
+def delete_account(
+    body: DeleteAccountRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """注销账号：密码确认后级联删除全部数据（记录/引导/回响/评估/故障快照）"""
+    if not verify_password(body.password, current_user.hashed_password):
+        raise HTTPException(status_code=401, detail="密码错误，无法注销账号")
+
+    user_id = current_user.id
+    db.query(Echo).filter(Echo.user_id == user_id).delete()
+    db.query(ThinkGuidance).filter(ThinkGuidance.user_id == user_id).delete()
+    db.query(Record).filter(Record.user_id == user_id).delete()
+    db.query(AIEvaluation).filter(AIEvaluation.user_id == user_id).delete()
+    db.query(FaultSnapshot).filter(FaultSnapshot.user_id == user_id).delete()
+    db.query(User).filter(User.id == user_id).delete()
+    db.commit()
+
+    return {"success": True, "message": "账号已注销，全部数据已删除"}

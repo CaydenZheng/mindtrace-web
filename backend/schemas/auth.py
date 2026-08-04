@@ -39,3 +39,7 @@ class PreferencesUpdate(BaseModel):
     ai_tone: Optional[str] = Field(None, description="AI 语气: gentle | inspiring | professional | concise")
     auto_guidance: Optional[bool] = Field(None, description="自动生成思考引导")
     anonymize: Optional[bool] = Field(None, description="发送前脱敏")
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(..., min_length=6, max_length=128, description="密码确认（防误删）")
