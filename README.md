@@ -4,32 +4,32 @@
 
 ## ✨ 核心功能
 
-| 功能 | 说明 |
-|------|------|
-| 📝 记录 | 日记书写、历史检索、全文搜索、主页小月历 |
-| 💡 思考引导 | 基于记录生成 1-3 个针对性反思问题（数量随内容丰富度），支持回答、追问、洞察总结 |
-| 🔔 回响 | 关键词多维匹配历史记录，AI 语义筛选，连接「过去的你」与「现在的你」 |
+| 功能        | 说明                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------ |
+| 📝 记录     | 日记书写、历史检索、全文搜索、主页小月历                                             |
+| 💡 思考引导 | 基于记录生成 1-3 个针对性反思问题（数量随内容丰富度），支持回答、追问、洞察总结      |
+| 🔔 回响     | 关键词多维匹配历史记录，AI 语义筛选，连接「过去的你」与「现在的你」                  |
 | 🪞 用户画像 | AI 持续构建对你特质的理解（特质描述 + 思维模型），每 10 条记录静默刷新，注入其他功能 |
-| ⚙️ 个性化 | AI 语气四选一（温柔/启发/专业/简洁）、自动引导开关 |
+| ⚙️ 个性化   | AI 语气四选一（温柔/启发/专业/简洁）、自动引导开关                                   |
 
 ## 🏗 技术栈
 
-| 层级 | 技术 |
-|------|------|
-| 前端 | Next.js 14 (App Router) + TypeScript + Tailwind CSS，端口 3000 |
-| 后端 | FastAPI + SQLAlchemy + Alembic，端口 8000，Swagger `/docs` |
-| 数据库 | SQLite（开发）/ PostgreSQL 16（生产，docker-compose） |
-| 鉴权 | JWT（HS256），bcrypt 密码哈希 |
-| AI | DeepSeek `deepseek-v4-flash`（思考模式推理模型），OpenAI 兼容 API |
-| 监控 | Sentry 错误监控（前端，生产启用） |
+| 层级   | 技术                                                                |
+| ------ | ------------------------------------------------------------------- |
+| 前端   | Next.js 14 (App Router) + TypeScript + Tailwind CSS，端口 3000      |
+| 后端   | FastAPI + SQLAlchemy + Alembic，端口 8000，Swagger `/docs`          |
+| 数据库 | SQLite（**唯一数据形态**，Docker 部署数据落 volume，备份=复制文件） |
+| 鉴权   | JWT（HS256），bcrypt 密码哈希                                       |
+| AI     | DeepSeek `deepseek-v4-flash`（思考模式推理模型），OpenAI 兼容 API   |
+| 监控   | Sentry 错误监控（前端，生产启用）                                   |
 
 ## 🏗 架构
 
 ```
 ┌──────────────────────┐        ┌──────────────────────────────┐        ┌─────────────┐
 │  前端 Next.js 14      │  HTTP  │  后端 FastAPI                 │  SQL   │  数据库      │
-│  src/app/*           │───────▶│  routers/ (业务+AI 入口)       │──────▶│  SQLite/    │
-│  src/lib/api-client  │  JWT   │  ai/ (AI 管线)                │        │  PostgreSQL │
+│  src/app/*           │───────▶│  routers/ (业务+AI 入口)       │──────▶│             │
+│  src/lib/api-client  │  JWT   │  ai/ (AI 管线)                │        │  SQLite     │
 │  端口 3000           │        │  端口 8000 (/docs)            │        │             │
 └──────────────────────┘        └──────────────┬───────────────┘        └─────────────┘
                                                │ OpenAI 兼容 API
@@ -59,29 +59,81 @@ client.call_ai_with_retry() ──▶ DeepSeek API
 harness.py（JSON 提取 / 质量评估 / 兜底）→ hooks.py（限流/内容长度，按请求类型分桶）
 ```
 
-## 🚀 快速开始
+## 🚀 快速开始（Docker 部署，无需安装 node/python）
+
+> 唯一需要提前准备的：一个 **AI API 密钥**（推荐 [DeepSeek 开放平台](https://platform.deepseek.com)，OpenAI 兼容服务均可）。
+
+**前提**：已安装 [Docker](https://www.docker.com/products/docker-desktop/)（Windows 用户请使用 **Git Bash** 运行下面的命令）。
+
+```bash
+# 1. 克隆仓库
+git clone https://github.com/CaydenZheng/mindtrace-web.git
+cd mindtrace-web
+
+# 2. 准备环境变量
+cp .env.example .env
+#    编辑 .env，填写唯一必填项：AI_API_KEY=<你的密钥>
+
+# 3. 初始化（生成随机 JWT_SECRET，校验密钥已填）
+./setup.sh
+
+# 4. 一键启动（自动构建前端/后端镜像 + 自动执行数据库迁移）
+docker compose up -d --build
+
+# 5. 打开浏览器
+#    http://localhost    → 注册账号即可使用
+#    http://localhost/docs → 后端 API 文档（Swagger）
+```
+
+**验证环境可用**：注册账号 → 写一条记录 → 详情页点「生成思考引导」→ 正常返回 1-3 个反思问题即为可用。
+
+> ⏱ **实测耗时**：待首次在干净机器上完整走通后填写（见 `docs/交付设计.md` Phase 1 验收）。步骤可复现，不承诺固定时长。
+
+**你的数据在哪**：SQLite 文件位于 Docker volume `mindtrace_data`（容器内 `/data/mindtrace.db`），重启/升级不丢数据；**备份 = 复制这一个文件**（见下节）。
+
+## 🐳 备份与升级
+
+```bash
+# 备份（默认到 backups/，可交互式选择 AES-256 加密）
+./backup.sh
+
+# 升级（git pull → 重建镜像 → 自动迁移 → 健康检查）
+./upgrade.sh
+```
+
+**恢复**（从备份文件 `backups/mindtrace-<时间戳>.db`）：
+
+```bash
+docker compose stop backend
+docker compose cp backups/mindtrace-<时间戳>.db backend:/data/mindtrace.db
+docker compose start backend
+```
+
+## 💻 本地开发（可选，需要 node + python）
 
 ```bash
 # 1. 后端
 cd backend
-pip install -r requirements.txt
-cp .env.example .env        # 填入 AI_API_KEY
+pip install -r requirements-dev.txt
+cp .env.example .env        # 填入 AI_API_KEY 与 JWT_SECRET
 alembic upgrade head        # 建表/迁移（SQLite 开发库）
 uvicorn main:app --reload   # http://localhost:8000/docs
 
-# 2. 前端
+# 2. 前端（另开终端）
 npm install
+cp .env.local.example .env.local   # 指向本地后端
 npm run dev                 # http://localhost:3000
 ```
-
-**验证环境可用**：注册账号 → 写一条记录 → 详情页点「生成思考引导」→ 后端日志出现 `[AI] → ... | json_object=True | thinking=on` 即为正常。
 
 **常用验证**：
 
 ```bash
+cd backend && python -m pytest -q                       # 后端测试（51 个用例）
 python -m py_compile $(find backend -name '*.py' -not -path '*__pycache__*')  # 后端语法
-npx tsc --noEmit                                                            # 前端类型
+npx tsc --noEmit                                        # 前端类型
 ```
+
+> 提交前会经过 pre-commit 质检线（prettier → tsc → py_compile → pytest），任一步失败会被拦截。
 
 ## 📁 项目结构
 
@@ -100,24 +152,21 @@ mindtrace-web/
 │   │   ├── hooks.py         # RateLimit + ContentLength（按请求类型分桶）
 │   │   ├── context.py       # 长记录概述（>2000 字先压缩，缓存 ai_summary）
 │   │   └── tones.py         # AI 语气映射
+│   ├── tests/               # pytest：harness / hooks / 路由冒烟 / bug 回归（golden tests）
 │   └── alembic/             # 数据库迁移
 ├── src/
 │   ├── app/                 # page / write / record/[id] / profile / search / settings / login
 │   ├── app/components/      # AuthGuard / ErrorBoundary / ui 组件库
 │   └── lib/api-client.ts    # 统一 API 客户端（JWT 注入 / 401 跳登录）
-├── docker-compose.yml       # postgres + backend + nginx 一键部署
-├── nginx.conf               # / → 前端 3000，/api/ → 后端 8000
-└── docs/                    # 本地文档（PRD / 设计 / 阶段总结，不进 git）
+├── Dockerfile               # 前端镜像（node:20 多阶段：build → start）
+├── docker-compose.yml       # frontend + backend + nginx 一键部署（SQLite 卷持久化）
+├── nginx.conf               # / → 前端 3000，/api/、/docs → 后端 8000
+├── setup.sh                 # 初始化：生成 JWT_SECRET + 校验 AI_API_KEY
+├── backup.sh                # SQLite 备份（复制文件，可选加密）
+├── upgrade.sh               # 升级：pull → build → 自动迁移
+└── docs/                    # 本地文档（PRD / 设计 / 阶段总结，仅白名单入库）
 ```
-
-## 🐳 生产部署
-
-```bash
-docker-compose up -d --build   # postgres(16) + backend(自动 alembic 迁移) + nginx
-```
-
-环境变量通过 `.env` 注入：`DATABASE_URL` / `JWT_SECRET` / `AI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` / `CORS_ORIGINS`。
 
 ## 📚 文档
 
-产品与设计文档（PRD、市场调研、AI 功能细节、阶段总结等）保存在 `docs/` 目录，为本地工作文档，不随仓库分发。
+产品与设计文档（PRD、AI 功能细节、交付设计等）中，**开源白名单**文档随仓库分发（见 `docs/交付设计.md` 第二章）；其余（问卷、交接、笔记、日志等开发中间产物）为本地工作文档，不随仓库分发。
