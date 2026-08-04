@@ -12,6 +12,7 @@ import {
   Edit3,
   Save,
   X,
+  Trash2,
 } from "lucide-react";
 import { AuthGuard } from "@/app/components/AuthGuard";
 import {
@@ -21,6 +22,16 @@ import {
   authApi,
 } from "@/lib/api-client";
 import { showError } from "@/lib/toast-utils";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogAction,
+  AlertDialogCancel,
+} from "@/app/components/ui/alert-dialog";
 
 interface RecordData {
   id: string;
@@ -95,6 +106,10 @@ export default function RecordDetailPage() {
   const [editTitle, setEditTitle] = useState("");
   const [editContent, setEditContent] = useState("");
   const [editDate, setEditDate] = useState("");
+
+  // 删除状态
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const API_BASE =
     process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
@@ -265,6 +280,19 @@ export default function RecordDetailPage() {
       setEchoLoading(false);
     }
   };
+  const handleDelete = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      await recordsApi.delete(recordId);
+      router.push("/"); // 记录已删除，返回首页
+    } catch (err) {
+      showError("删除失败，请重试");
+      setDeleteOpen(false);
+      setDeleting(false);
+    }
+  };
+
   const handleStartEdit = () => {
     if (record) {
       setEditTitle(record.title || "");
@@ -349,12 +377,21 @@ export default function RecordDetailPage() {
             </button>
             <div className="flex items-center gap-2">
               {!isEditing && (
-                <button
-                  onClick={handleStartEdit}
-                  className="p-2 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50 transition-all"
-                >
-                  <Edit3 className="w-4 h-4" />
-                </button>
+                <>
+                  <button
+                    onClick={handleStartEdit}
+                    className="p-2 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50 transition-all"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setDeleteOpen(true)}
+                    className="p-2 rounded-lg text-[var(--muted-foreground)] hover:text-red-500 hover:bg-red-50 transition-all"
+                    title="删除记录"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </>
               )}
               <span className="text-xs text-[var(--muted-foreground)]">
                 {record.record_date
@@ -364,6 +401,31 @@ export default function RecordDetailPage() {
             </div>
           </div>
         </header>
+
+        {/* 删除确认弹窗（二次确认，防误删） */}
+        <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>删除这条记录？</AlertDialogTitle>
+              <AlertDialogDescription>
+                将永久删除这条记录及其思考引导、回响，此操作不可恢复。
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={(e) => {
+                  e.preventDefault(); // 手动控制关闭，失败时弹窗保留
+                  handleDelete();
+                }}
+                disabled={deleting}
+                className="bg-red-500 text-white hover:bg-red-600"
+              >
+                {deleting ? "删除中..." : "确认删除"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         <div className="max-w-2xl mx-auto px-4 py-8 space-y-8">
           {/* 记录正文 / 编辑模式 */}
