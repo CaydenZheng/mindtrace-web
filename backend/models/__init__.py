@@ -7,13 +7,8 @@ from models.echo import Echo
 from models.fault_snapshot import FaultSnapshot
 from models.ai_evaluation import AIEvaluation
 
-# ===== 以下模型已废弃，保留文件用于数据迁移参考 =====
-# from models.diary import Diary
-# from models.thinking import ThinkingRecord
-# from models.summary import DailySummary
-# from models.settings import Settings
-# from models.reminder import Reminder
-# from models.feedback import Feedback
+# ===== 废弃模型已清理（2026-08-04，W7）：Diary / ThinkingRecord / DailySummary / Settings / Reminder / Feedback
+# 删除依据：alembic 迁移不依赖模型文件（迁移内建表），PG 已彻底移除，迁移参考价值归零
 
 __all__ = [
     "Base",
