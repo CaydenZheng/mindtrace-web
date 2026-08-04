@@ -51,6 +51,9 @@ def db_session(db_engine):
 @pytest.fixture()
 def client(db_session):
     """TestClient，get_db 依赖指向测试内存库"""
+    from middleware.rate_limit import auth_limiter
+    auth_limiter.reset()  # 每个测试独立限流桶（避免测试间累计误触发 429）
+
     def _override_get_db():
         yield db_session
 

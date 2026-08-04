@@ -15,6 +15,7 @@ from database import get_db
 from models.user import User
 from schemas.auth import RegisterRequest, LoginRequest, TokenResponse, UserOut, PreferencesUpdate
 from middleware.auth import create_jwt_token, get_current_user
+from middleware.rate_limit import rate_limit_auth
 from utils import fmt_datetime
 
 router = APIRouter(prefix="/api/auth", tags=["认证"])
@@ -30,7 +31,7 @@ def verify_password(plain: str, hashed: str) -> bool:
     return pwd_context.verify(plain, hashed)
 
 
-@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(rate_limit_auth)])
 def register(body: RegisterRequest, db: Session = Depends(get_db)):
     """用户注册：用户名 + 密码 → 创建用户 → 返回 JWT"""
     # 检查用户名是否已存在
@@ -69,7 +70,7 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)):
     )
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse, dependencies=[Depends(rate_limit_auth)])
 def login(body: LoginRequest, db: Session = Depends(get_db)):
     """用户登录：验证用户名密码 → 返回 JWT"""
     user = db.query(User).filter(User.username == body.username).first()

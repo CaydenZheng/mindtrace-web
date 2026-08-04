@@ -12,7 +12,12 @@ class TestHealth:
     def test_health_ok(self, client):
         resp = client.get("/api/health")
         assert resp.status_code == 200
-        assert resp.json()["status"] == "ok"
+        body = resp.json()
+        assert body["status"] == "ok"
+        # P1-13：加深后的健康检查应带依赖探测
+        assert body["database"] == "ok"
+        assert "ai_configured" in body
+        assert body["ai_configured"] is False  # 测试环境无 AI_API_KEY
 
 
 # ============================================================
@@ -48,6 +53,36 @@ class TestAuth:
     def test_me_without_token_401(self, client):
         # HTTPBearer(auto_error) 缺 header 时返回 403（FastAPI 默认行为）
         assert client.get("/api/auth/me").status_code == 403
+
+    def test_validation_error_unified_422(self, client):
+        """P1-8：参数校验失败统一 422 格式"""
+        resp = client.post(
+            "/api/auth/register",
+            json={"username": "x", "password": "short"},  # 用户名 <3 位
+        )
+        assert resp.status_code == 422
+        body = resp.json()
+        assert body["detail"] == "请求参数校验失败"
+        assert "errors" in body
+
+    def test_login_rate_limited_429(self, client):
+        """P1-11：登录/注册按 IP 限流，超限返回 429"""
+        # 先注册一个用户供登录尝试（register 与 login 同桶，占 1 次额度）
+        client.post("/api/auth/register", json={"username": "ratelimit", "password": "pass1234"})
+        # 再登录 9 次（累计 10 次，未超限；凭据错误返回 401）
+        for _ in range(9):
+            resp = client.post(
+                "/api/auth/login",
+                json={"username": "ratelimit", "password": "wrong-pass"},
+            )
+            assert resp.status_code == 401, f"第 {_+1} 次不应被限流: {resp.text}"
+        # 第 11 次（累计） → 429
+        blocked = client.post(
+            "/api/auth/login",
+            json={"username": "ratelimit", "password": "wrong-pass"},
+        )
+        assert blocked.status_code == 429
+        assert "请求过于频繁" in blocked.json()["detail"]
 
 
 # ============================================================
