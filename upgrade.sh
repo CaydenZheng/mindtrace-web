@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # ============================================================
-# MindTrace 升级脚本（W4.3，第 1 层交付）
+# MindTrace 升级脚本
 # 用法：./upgrade.sh
 #   1. git pull 拉取最新代码
 #   2. docker compose up -d --build 重建镜像（前端 next build + 后端依赖）

@@ -142,7 +142,7 @@ async def generate_questions(
 
     # Harness 评估
     keywords = _extract_keywords([{"content": record.content}])
-    # 防连续重复生成（2026-08-04 bug①）：取该用户最近 3 次引导的问题文本参与去重判定，
+    # 防连续重复生成：取该用户最近 3 次引导的问题文本参与去重判定，
     # 此前传空数组导致 is_duplicate 恒为 True，去重惩罚从未生效
     recent_guidances = (
         db.query(ThinkGuidance)
@@ -238,7 +238,7 @@ async def analyze_answer_v3(
 
     all_qa_text = "\n\n".join(all_qa)
 
-    # follow_up 需要锚点问题；summarize 基于全部问答（P1-6）
+    # follow_up 需要锚点问题；summarize 基于全部问答
     if body.action == "follow_up":
         if target_idx == -1 or not target_answered:
             raise HTTPException(status_code=400, detail="每个问题仅可追问一次")
@@ -270,7 +270,7 @@ async def analyze_answer_v3(
                 f"[{r.record_date or '未知日期'} {r.created_at.strftime('%H:%M') if r.created_at else ''}] {r.content[:200]}" for r in related_records
             )
 
-    # Hook 前置检查（P1-7）：analyze 端点补齐限流与内容长度保护
+    # Hook 前置检查：analyze 端点补齐限流与内容长度保护
     ctx = HookContext(user_id=current_user.id, request_type="analyze")
     ctx.metadata["records"] = [{"content": record.content}]
     ctx = await pipeline.run_pre(ctx)
@@ -320,7 +320,7 @@ async def analyze_answer_v3(
         else:
             follow_up_text = _extract_plain_text(raw)
 
-        # 单问句校验（P0-2）：追问只保留第一个完整问句，防止一次输出多个问题
+        # 单问句校验：追问只保留第一个完整问句，防止一次输出多个问题
         raw_follow_up = follow_up_text
         follow_up_text = extract_first_question(follow_up_text)
         if follow_up_text != raw_follow_up:
@@ -350,12 +350,12 @@ async def analyze_answer_v3(
         else:
             summary = {"mirror": _extract_plain_text(raw), "blind_spot": "", "thread": ""}
 
-        # 思想共鸣规范化（P0-3）：剥书名号/剥离 thinker 中的书名/缺省 is_verbatim=false
+        # 思想共鸣规范化：剥书名号/剥离 thinker 中的书名/缺省 is_verbatim=false
         if summary.get("thinker_echo"):
             normalized = _normalize_thinker_quote(summary["thinker_echo"])
             summary["thinker_echo"] = normalized
 
-        # 字数硬上限（P1-5，Q6=A）：mirror≤200 / blind_spot≤200 / thread≤120，按句边界裁剪
+        # 字数硬上限：mirror≤200 / blind_spot≤200 / thread≤120，按句边界裁剪
         for key, limit in (("mirror", 200), ("blind_spot", 200), ("thread", 120)):
             raw_text = summary.get(key)
             if raw_text:

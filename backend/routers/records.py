@@ -106,7 +106,7 @@ def create_record(
 ):
     """创建新思考记录
 
-    P2-9：记录数达到 3 且为 10 的倍数时，后台静默刷新用户画像（不阻塞保存）。
+    记录数达到 3 且为 10 的倍数时，后台静默刷新用户画像（不阻塞保存）。
     """
     now = datetime.now(timezone.utc)
     today_str = datetime.now().strftime("%Y-%m-%d")
@@ -179,7 +179,7 @@ def update_record(
         record.record_date = body.record_date
     record.updated_at = datetime.now(timezone.utc)
 
-    # 内容变化 → 回响自动失效（P0-4 Q7c：回响一次定终身，编辑后失效）
+    # 内容变化 → 回响自动失效（回响一次定终身，编辑后失效）
     # 同时清空关键词与概述缓存（均为基于旧内容的派生数据）
     if content_changed:
         record.keywords = []

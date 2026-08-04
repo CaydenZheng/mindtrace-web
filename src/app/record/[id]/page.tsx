@@ -2,34 +2,73 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Lightbulb, MessageCircle, Sparkles, History, ChevronRight, Edit3, Save, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Lightbulb,
+  MessageCircle,
+  Sparkles,
+  History,
+  ChevronRight,
+  Edit3,
+  Save,
+  X,
+} from "lucide-react";
 import { AuthGuard } from "@/app/components/AuthGuard";
-import { recordsApi, thinkGuidanceApi, echoApi, authApi } from "@/lib/api-client";
+import {
+  recordsApi,
+  thinkGuidanceApi,
+  echoApi,
+  authApi,
+} from "@/lib/api-client";
 import { showError } from "@/lib/toast-utils";
 
 interface RecordData {
-  id: string; title: string; content: string; record_date: string; keywords: string[]; created_at: string;
+  id: string;
+  title: string;
+  content: string;
+  record_date: string;
+  keywords: string[];
+  created_at: string;
 }
 
 interface Guidance {
   id: string;
-  questions: Array<{ text: string; style: string; answer?: string; follow_up?: string }>;
-  insight_summary: { mirror: string; blind_spot: string; thread: string; thinker_echo?: any } | null;
+  questions: Array<{
+    text: string;
+    style: string;
+    answer?: string;
+    follow_up?: string;
+  }>;
+  insight_summary: {
+    mirror: string;
+    blind_spot: string;
+    thread: string;
+    thinker_echo?: any;
+  } | null;
   status: string;
 }
 
-/** 思想引用渲染（P0-3）：防御性清洗，杜绝「《《沉思录》》」类双重书名号 */
+/** 思想引用渲染：防御性清洗，杜绝「《《沉思录》》」类双重书名号 */
 function ThinkerQuote({ quote, label }: { quote: any; label: string }) {
   if (!quote || !quote.thinker) return null;
   // 剥掉 source 中已带的书名号/引号，再统一包裹（防双书名号）
-  const source = String(quote.source || "").replace(/^[《》"'「」『』\s]+|[《》"'「」『』\s]+$/g, "");
+  const source = String(quote.source || "").replace(
+    /^[《》"'「」『』\s]+|[《》"'「」『』\s]+$/g,
+    "",
+  );
   const suffix = quote.is_verbatim === false ? "（大意）" : "";
   return (
     <div className="space-y-1 border-t border-[var(--accent)]/20 pt-3">
-      <p className="text-xs text-[var(--muted-foreground)]">📖 {label}{suffix}</p>
-      <p className="text-sm text-[var(--foreground)] italic leading-relaxed">"{quote.quote}"</p>
       <p className="text-xs text-[var(--muted-foreground)]">
-        —— {quote.thinker}{source && source !== "不详" ? `《${source}》` : ""}
+        📖 {label}
+        {suffix}
+      </p>
+      <p className="text-sm text-[var(--foreground)] italic leading-relaxed">
+        "{quote.quote}"
+      </p>
+      <p className="text-xs text-[var(--muted-foreground)]">
+        —— {quote.thinker}
+        {source && source !== "不详" ? `《${source}》` : ""}
       </p>
     </div>
   );
@@ -57,57 +96,66 @@ export default function RecordDetailPage() {
   const [editContent, setEditContent] = useState("");
   const [editDate, setEditDate] = useState("");
 
-  const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+  const API_BASE =
+    process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 
   // B2：loadData 支持保留未提交草稿模式（提交答案后刷新时不清掉其他输入框的草稿）
-  const loadData = useCallback(async (preserveDrafts = false) => {
-    try {
-      const [rec, guidances] = await Promise.all([
-        recordsApi.get(recordId),
-        thinkGuidanceApi.listByRecord(recordId),
-      ]);
-      setRecord(rec);
-      setEditTitle(rec.title || "");
-      setEditContent(rec.content);
-      setEditDate(rec.record_date || "");
-      if (guidances.length > 0) {
-        const g = guidances[0];
-        setGuidance(g);
-        setAnswerInputs(prev => {
-          const inputs: Record<number, string> = {};
-          g.questions.forEach((q: any, i: number) => {
-            inputs[i] = q.answer || (preserveDrafts && prev?.[i] ? prev[i] : "");
-          });
-          return inputs;
-        });
-      }
+  const loadData = useCallback(
+    async (preserveDrafts = false) => {
       try {
-        const echos = await echoApi.listByRecord(recordId);
-        if (echos.length > 0) setEcho(echos[0]);
-      } catch {}
-    } catch (err) {
-      showError("加载记录失败，请检查网络连接");
-    } finally {
-      setLoading(false);
-    }
-  }, [recordId]);
+        const [rec, guidances] = await Promise.all([
+          recordsApi.get(recordId),
+          thinkGuidanceApi.listByRecord(recordId),
+        ]);
+        setRecord(rec);
+        setEditTitle(rec.title || "");
+        setEditContent(rec.content);
+        setEditDate(rec.record_date || "");
+        if (guidances.length > 0) {
+          const g = guidances[0];
+          setGuidance(g);
+          setAnswerInputs((prev) => {
+            const inputs: Record<number, string> = {};
+            g.questions.forEach((q: any, i: number) => {
+              inputs[i] =
+                q.answer || (preserveDrafts && prev?.[i] ? prev[i] : "");
+            });
+            return inputs;
+          });
+        }
+        try {
+          const echos = await echoApi.listByRecord(recordId);
+          if (echos.length > 0) setEcho(echos[0]);
+        } catch {}
+      } catch (err) {
+        showError("加载记录失败，请检查网络连接");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [recordId],
+  );
 
-  useEffect(() => { loadData(); }, [loadData]);
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
-  // P2-8：保存跳转 ?auto=1 且设置开启且无引导 → 静默自动生成（失败不打扰）
+  // 保存跳转 ?auto=1 且设置开启且无引导 → 静默自动生成（失败不打扰）
   const [autoTriggered, setAutoTriggered] = useState(false);
   useEffect(() => {
     if (loading || autoTriggered) return;
     if (new URLSearchParams(window.location.search).get("auto") !== "1") return;
-    if (guidance && guidance.questions.length > 0) return;  // 已有引导不再生成
+    if (guidance && guidance.questions.length > 0) return; // 已有引导不再生成
     setAutoTriggered(true);
     (async () => {
       try {
         const me = await authApi.me();
         const prefs = me?.preferences || {};
-        if (prefs.auto_guidance !== true) return;  // 默认关闭
-        handleGenerate(true);  // 静默模式
-      } catch { /* 网络异常静默 */ }
+        if (prefs.auto_guidance !== true) return; // 默认关闭
+        handleGenerate(true); // 静默模式
+      } catch {
+        /* 网络异常静默 */
+      }
     })();
   }, [loading, guidance, autoTriggered]);
 
@@ -117,27 +165,39 @@ export default function RecordDetailPage() {
       const token = localStorage.getItem("mindtrace_token");
       const res = await fetch(`${API_BASE}/api/ai/generate-questions`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ record_id: recordId }),
       });
       if (res.ok) await loadData();
       else if (res.status === 429) {
         const body = await res.json().catch(() => null);
         if (!silent) showError(body?.detail || "请求太频繁，请稍等片刻再试");
-      }
-      else if (!silent) showError("AI 生成失败，请稍后重试");
-    } catch (err) { if (!silent) showError("网络连接失败，请检查后端服务"); }
-    finally { setGenerating(false); }
+      } else if (!silent) showError("AI 生成失败，请稍后重试");
+    } catch (err) {
+      if (!silent) showError("网络连接失败，请检查后端服务");
+    } finally {
+      setGenerating(false);
+    }
   };
 
   const handleAnswer = async (questionIndex: number) => {
     if (!guidance || !answerInputs[questionIndex]?.trim()) return;
     setSubmittingAnswer(questionIndex);
     try {
-      await thinkGuidanceApi.answer(guidance.id, questionIndex, answerInputs[questionIndex].trim());
-      await loadData(true);  // 保留其他输入框中未提交的草稿
-    } catch (err) { showError("提交失败，请重试"); }
-    finally { setSubmittingAnswer(null); }
+      await thinkGuidanceApi.answer(
+        guidance.id,
+        questionIndex,
+        answerInputs[questionIndex].trim(),
+      );
+      await loadData(true); // 保留其他输入框中未提交的草稿
+    } catch (err) {
+      showError("提交失败，请重试");
+    } finally {
+      setSubmittingAnswer(null);
+    }
   };
 
   const handleFollowUp = async () => {
@@ -147,7 +207,10 @@ export default function RecordDetailPage() {
       const token = localStorage.getItem("mindtrace_token");
       const res = await fetch(`${API_BASE}/api/ai/analyze-answer`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ guidance_id: guidance.id, action: "follow_up" }),
       });
       if (res.ok) await loadData();
@@ -157,8 +220,11 @@ export default function RecordDetailPage() {
           showError(body?.detail || "请求太频繁，请稍等片刻再试");
         } else showError("追问生成失败，请重试");
       }
-    } catch (err) { showError("网络连接失败"); }
-    finally { setFollowingUp(false); }
+    } catch (err) {
+      showError("网络连接失败");
+    } finally {
+      setFollowingUp(false);
+    }
   };
 
   const handleSummarize = async () => {
@@ -168,7 +234,10 @@ export default function RecordDetailPage() {
       const token = localStorage.getItem("mindtrace_token");
       const res = await fetch(`${API_BASE}/api/ai/analyze-answer`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ guidance_id: guidance.id, action: "summarize" }),
       });
       if (res.ok) await loadData();
@@ -178,15 +247,23 @@ export default function RecordDetailPage() {
           showError(body?.detail || "请求太频繁，请稍等片刻再试");
         } else showError("洞察总结生成失败，请重试");
       }
-    } catch (err) { showError("网络连接失败"); }
-    finally { setSummarizing(false); }
+    } catch (err) {
+      showError("网络连接失败");
+    } finally {
+      setSummarizing(false);
+    }
   };
 
   const handleEcho = async () => {
     setEchoLoading(true);
-    try { const result = await echoApi.generate(recordId); setEcho(result); }
-    catch (err) { showError("回响生成失败，请稍后重试"); }
-    finally { setEchoLoading(false); }
+    try {
+      const result = await echoApi.generate(recordId);
+      setEcho(result);
+    } catch (err) {
+      showError("回响生成失败，请稍后重试");
+    } finally {
+      setEchoLoading(false);
+    }
   };
   const handleStartEdit = () => {
     if (record) {
@@ -199,47 +276,90 @@ export default function RecordDetailPage() {
 
   const handleSaveEdit = async () => {
     if (!record) return;
-    const hasChanged = editContent !== record.content || editTitle !== (record.title || "") || editDate !== (record.record_date || "");
-    if (!hasChanged) { setIsEditing(false); return; }
+    const hasChanged =
+      editContent !== record.content ||
+      editTitle !== (record.title || "") ||
+      editDate !== (record.record_date || "");
+    if (!hasChanged) {
+      setIsEditing(false);
+      return;
+    }
 
-    const clearGuidance = hasGuidance ? window.confirm("内容已变化，已有的思考引导和回响可能不再适用。\n\n点击「确定」清空并重新生成，点击「取消」保留已有引导。") : false;
+    const clearGuidance = hasGuidance
+      ? window.confirm(
+          "内容已变化，已有的思考引导和回响可能不再适用。\n\n点击「确定」清空并重新生成，点击「取消」保留已有引导。",
+        )
+      : false;
 
     try {
-      await recordsApi.update(record.id, { title: editTitle, content: editContent, record_date: editDate }, clearGuidance);
+      await recordsApi.update(
+        record.id,
+        { title: editTitle, content: editContent, record_date: editDate },
+        clearGuidance,
+      );
       setIsEditing(false);
       await loadData();
-    } catch (err) { showError("保存失败，请重试"); }
+    } catch (err) {
+      showError("保存失败，请重试");
+    }
   };
 
   if (loading) {
-    return <AuthGuard><div className="min-h-screen bg-[var(--background)] flex items-center justify-center"><div className="animate-pulse text-[var(--muted-foreground)]">加载中...</div></div></AuthGuard>;
+    return (
+      <AuthGuard>
+        <div className="min-h-screen bg-[var(--background)] flex items-center justify-center">
+          <div className="animate-pulse text-[var(--muted-foreground)]">
+            加载中...
+          </div>
+        </div>
+      </AuthGuard>
+    );
   }
 
   if (!record) {
-    return <AuthGuard><div className="min-h-screen bg-[var(--background)] flex items-center justify-center"><div className="text-[var(--muted-foreground)]">记录不存在</div></div></AuthGuard>;
+    return (
+      <AuthGuard>
+        <div className="min-h-screen bg-[var(--background)] flex items-center justify-center">
+          <div className="text-[var(--muted-foreground)]">记录不存在</div>
+        </div>
+      </AuthGuard>
+    );
   }
 
   const hasGuidance = guidance && guidance.questions.length > 0;
-  const hasAnswered = guidance?.status === "answered" || guidance?.status === "summarized";
-  const hasPendingFollowUp = guidance?.questions.some(q => q.answer && !q.follow_up);
-  const pendingFollowUpCount = guidance?.questions.filter(q => q.answer && !q.follow_up).length || 0;
+  const hasAnswered =
+    guidance?.status === "answered" || guidance?.status === "summarized";
+  const hasPendingFollowUp = guidance?.questions.some(
+    (q) => q.answer && !q.follow_up,
+  );
+  const pendingFollowUpCount =
+    guidance?.questions.filter((q) => q.answer && !q.follow_up).length || 0;
 
   return (
     <AuthGuard>
       <div className="min-h-screen bg-[var(--background)]">
         <header className="sticky top-0 z-10 bg-[var(--background)]/80 backdrop-blur-sm border-b border-[var(--border)]">
           <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
-            <button onClick={() => router.push("/")} className="flex items-center gap-1.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
-              <ArrowLeft className="w-4 h-4" /><span className="text-sm">返回</span>
+            <button
+              onClick={() => router.push("/")}
+              className="flex items-center gap-1.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span className="text-sm">返回</span>
             </button>
             <div className="flex items-center gap-2">
               {!isEditing && (
-                <button onClick={handleStartEdit} className="p-2 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50 transition-all">
+                <button
+                  onClick={handleStartEdit}
+                  className="p-2 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50 transition-all"
+                >
                   <Edit3 className="w-4 h-4" />
                 </button>
               )}
               <span className="text-xs text-[var(--muted-foreground)]">
-                {record.record_date ? `${record.record_date} ${new Date(record.created_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}` : new Date(record.created_at).toLocaleString("zh-CN")}
+                {record.record_date
+                  ? `${record.record_date} ${new Date(record.created_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}`
+                  : new Date(record.created_at).toLocaleString("zh-CN")}
               </span>
             </div>
           </div>
@@ -249,26 +369,45 @@ export default function RecordDetailPage() {
           {/* 记录正文 / 编辑模式 */}
           {isEditing ? (
             <div className="space-y-4">
-              <input type="text" value={editTitle} onChange={(e) => setEditTitle(e.target.value)}
+              <input
+                type="text"
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
                 placeholder="标题（可选）"
-                className="w-full bg-transparent text-2xl font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/30 outline-none" />
-              <textarea value={editContent} onChange={(e) => setEditContent(e.target.value)}
-                className="w-full min-h-[40vh] bg-transparent text-[var(--foreground)] text-lg leading-relaxed resize-none outline-none" />
+                className="w-full bg-transparent text-2xl font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/30 outline-none"
+              />
+              <textarea
+                value={editContent}
+                onChange={(e) => setEditContent(e.target.value)}
+                className="w-full min-h-[40vh] bg-transparent text-[var(--foreground)] text-lg leading-relaxed resize-none outline-none"
+              />
               <div className="flex gap-2">
-                <button onClick={handleSaveEdit}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90 transition-all">
-                  <Save className="w-4 h-4" />保存
+                <button
+                  onClick={handleSaveEdit}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90 transition-all"
+                >
+                  <Save className="w-4 h-4" />
+                  保存
                 </button>
-                <button onClick={() => setIsEditing(false)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-all">
-                  <X className="w-4 h-4" />取消
+                <button
+                  onClick={() => setIsEditing(false)}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-all"
+                >
+                  <X className="w-4 h-4" />
+                  取消
                 </button>
               </div>
             </div>
           ) : (
             <article className="space-y-3">
-              {record.title && <h1 className="text-[26px] font-semibold text-[var(--foreground)] leading-tight">{record.title}</h1>}
-              <p className="text-[var(--foreground)] text-[18px] leading-loose whitespace-pre-wrap">{record.content}</p>
+              {record.title && (
+                <h1 className="text-[26px] font-semibold text-[var(--foreground)] leading-tight">
+                  {record.title}
+                </h1>
+              )}
+              <p className="text-[var(--foreground)] text-[18px] leading-loose whitespace-pre-wrap">
+                {record.content}
+              </p>
             </article>
           )}
           <hr className="border-[var(--timeline-color)]" />
@@ -278,24 +417,44 @@ export default function RecordDetailPage() {
             <section>
               <div className="flex items-center gap-2 mb-4">
                 <Lightbulb className="w-5 h-5 text-[var(--primary)]" />
-                <h2 className="text-base font-semibold text-[var(--foreground)]">思考引导</h2>
+                <h2 className="text-base font-semibold text-[var(--foreground)]">
+                  思考引导
+                </h2>
               </div>
 
               {!hasGuidance ? (
-                <button onClick={() => handleGenerate()} disabled={generating}
-                  className="w-full py-3 rounded-xl border-2 border-dashed border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--primary)] hover:border-[var(--primary)] transition-all text-sm disabled:opacity-50">
-                  {generating ? (<span className="flex items-center justify-center gap-2"><Sparkles className="w-4 h-4 animate-pulse" />正在生成思考引导...</span>)
-                    : (<span className="flex items-center justify-center gap-2"><Sparkles className="w-4 h-4" />生成思考引导</span>)}
+                <button
+                  onClick={() => handleGenerate()}
+                  disabled={generating}
+                  className="w-full py-3 rounded-xl border-2 border-dashed border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--primary)] hover:border-[var(--primary)] transition-all text-sm disabled:opacity-50"
+                >
+                  {generating ? (
+                    <span className="flex items-center justify-center gap-2">
+                      <Sparkles className="w-4 h-4 animate-pulse" />
+                      正在生成思考引导...
+                    </span>
+                  ) : (
+                    <span className="flex items-center justify-center gap-2">
+                      <Sparkles className="w-4 h-4" />
+                      生成思考引导
+                    </span>
+                  )}
                 </button>
               ) : (
                 <div className="space-y-4">
                   {guidance.questions.map((q, i) => (
                     <div key={i} className="space-y-3">
                       <div className="bg-white/60 rounded-[10px] p-5 border border-[var(--border)] space-y-3">
-                        <p className="text-[var(--foreground)] font-medium leading-relaxed">{i === 0 ? "💡 " : "↳ "}{q.text}</p>
+                        <p className="text-[var(--foreground)] font-medium leading-relaxed">
+                          {i === 0 ? "💡 " : "↳ "}
+                          {q.text}
+                        </p>
                         {q.answer ? (
                           <div className="bg-[var(--secondary)]/50 rounded-lg p-3 text-sm text-[var(--foreground)] leading-relaxed">
-                            <span className="text-[var(--muted-foreground)]">你的回答：</span>{q.answer}
+                            <span className="text-[var(--muted-foreground)]">
+                              你的回答：
+                            </span>
+                            {q.answer}
                           </div>
                         ) : (
                           <div className="space-y-2">
@@ -308,24 +467,43 @@ export default function RecordDetailPage() {
                                 </span>
                               </div>
                             )}
-                            <textarea value={answerInputs[i] || ""} onChange={(e) => setAnswerInputs(prev => ({ ...prev, [i]: e.target.value }))}
+                            <textarea
+                              value={answerInputs[i] || ""}
+                              onChange={(e) =>
+                                setAnswerInputs((prev) => ({
+                                  ...prev,
+                                  [i]: e.target.value,
+                                }))
+                              }
                               placeholder="写下你的思考..."
                               className={`w-full bg-[var(--input-background)] rounded-lg p-3 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/50 resize-none outline-none border min-h-[60px] ${
                                 answerInputs[i]?.trim()
                                   ? "border-amber-400/50 focus:border-amber-400/70"
                                   : "border-transparent focus:border-[var(--primary)]/30"
-                              }`} />
-                            <button onClick={() => handleAnswer(i)} disabled={!answerInputs[i]?.trim() || submittingAnswer === i}
-                              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-40 transition-all">
-                              <MessageCircle className="w-3.5 h-3.5" />{submittingAnswer === i ? "提交中..." : "回答"}
+                              }`}
+                            />
+                            <button
+                              onClick={() => handleAnswer(i)}
+                              disabled={
+                                !answerInputs[i]?.trim() ||
+                                submittingAnswer === i
+                              }
+                              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-40 transition-all"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              {submittingAnswer === i ? "提交中..." : "回答"}
                             </button>
                           </div>
                         )}
                       </div>
                       {q.follow_up && (
                         <div className="ml-6 bg-[var(--accent)]/10 rounded-[10px] p-5 border border-[var(--accent)]/20 space-y-1">
-                          <p className="text-xs text-[var(--primary)] font-medium">AI 追问</p>
-                          <p className="text-sm text-[var(--foreground)] leading-relaxed">{q.follow_up}</p>
+                          <p className="text-xs text-[var(--primary)] font-medium">
+                            AI 追问
+                          </p>
+                          <p className="text-sm text-[var(--foreground)] leading-relaxed">
+                            {q.follow_up}
+                          </p>
                         </div>
                       )}
                     </div>
@@ -334,25 +512,72 @@ export default function RecordDetailPage() {
                   {hasAnswered && guidance.status !== "summarized" && (
                     <div className="space-y-2">
                       {hasPendingFollowUp && (
-                        <button onClick={handleFollowUp} disabled={followingUp}
-                          className="w-full py-3 rounded-xl border border-[var(--accent)]/50 text-[var(--primary)] hover:bg-[var(--accent)]/10 transition-all text-sm disabled:opacity-50 flex items-center justify-center gap-2">
-                          <ChevronRight className="w-4 h-4" />{followingUp ? "正在追问..." : pendingFollowUpCount > 1 ? `继续追问（还有 ${pendingFollowUpCount} 个问题可追问）` : "继续追问"}
+                        <button
+                          onClick={handleFollowUp}
+                          disabled={followingUp}
+                          className="w-full py-3 rounded-xl border border-[var(--accent)]/50 text-[var(--primary)] hover:bg-[var(--accent)]/10 transition-all text-sm disabled:opacity-50 flex items-center justify-center gap-2"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                          {followingUp
+                            ? "正在追问..."
+                            : pendingFollowUpCount > 1
+                              ? `继续追问（还有 ${pendingFollowUpCount} 个问题可追问）`
+                              : "继续追问"}
                         </button>
                       )}
-                      <button onClick={handleSummarize} disabled={summarizing}
-                        className="w-full py-3 rounded-xl border border-[var(--primary)]/30 text-[var(--primary)] hover:bg-[var(--primary)]/5 transition-all text-sm disabled:opacity-50 flex items-center justify-center gap-2">
-                        <Sparkles className="w-4 h-4" />{summarizing ? "正在生成洞察总结..." : "获得洞察总结"}
+                      <button
+                        onClick={handleSummarize}
+                        disabled={summarizing}
+                        className="w-full py-3 rounded-xl border border-[var(--primary)]/30 text-[var(--primary)] hover:bg-[var(--primary)]/5 transition-all text-sm disabled:opacity-50 flex items-center justify-center gap-2"
+                      >
+                        <Sparkles className="w-4 h-4" />
+                        {summarizing ? "正在生成洞察总结..." : "获得洞察总结"}
                       </button>
                     </div>
                   )}
 
                   {guidance.insight_summary && (
                     <div className="bg-gradient-to-br from-[var(--accent)]/10 to-[var(--secondary)]/10 rounded-[10px] p-5 border border-[var(--accent)]/30 space-y-4">
-                      <h3 className="text-sm font-semibold text-[var(--primary)] flex items-center gap-2"><Sparkles className="w-4 h-4" />洞察总结</h3>
-                      {guidance.insight_summary.mirror && (<div className="space-y-1"><p className="text-xs text-[var(--muted-foreground)]">🪞 我看见</p><p className="text-sm text-[var(--foreground)] leading-relaxed">{guidance.insight_summary.mirror}</p></div>)}
-                      {guidance.insight_summary.blind_spot && (<div className="space-y-1"><p className="text-xs text-[var(--muted-foreground)]">🔍 可能没注意到的</p><p className="text-sm text-[var(--foreground)] leading-relaxed">{guidance.insight_summary.blind_spot}</p></div>)}
-                      {guidance.insight_summary.thread && (<div className="space-y-1"><p className="text-xs text-[var(--muted-foreground)]">🧵 与过去的联系</p><p className="text-sm text-[var(--foreground)] leading-relaxed">{guidance.insight_summary.thread}</p></div>)}
-                      {guidance.insight_summary.thinker_echo && <ThinkerQuote quote={guidance.insight_summary.thinker_echo} label="思想共鸣" />}
+                      <h3 className="text-sm font-semibold text-[var(--primary)] flex items-center gap-2">
+                        <Sparkles className="w-4 h-4" />
+                        洞察总结
+                      </h3>
+                      {guidance.insight_summary.mirror && (
+                        <div className="space-y-1">
+                          <p className="text-xs text-[var(--muted-foreground)]">
+                            🪞 我看见
+                          </p>
+                          <p className="text-sm text-[var(--foreground)] leading-relaxed">
+                            {guidance.insight_summary.mirror}
+                          </p>
+                        </div>
+                      )}
+                      {guidance.insight_summary.blind_spot && (
+                        <div className="space-y-1">
+                          <p className="text-xs text-[var(--muted-foreground)]">
+                            🔍 可能没注意到的
+                          </p>
+                          <p className="text-sm text-[var(--foreground)] leading-relaxed">
+                            {guidance.insight_summary.blind_spot}
+                          </p>
+                        </div>
+                      )}
+                      {guidance.insight_summary.thread && (
+                        <div className="space-y-1">
+                          <p className="text-xs text-[var(--muted-foreground)]">
+                            🧵 与过去的联系
+                          </p>
+                          <p className="text-sm text-[var(--foreground)] leading-relaxed">
+                            {guidance.insight_summary.thread}
+                          </p>
+                        </div>
+                      )}
+                      {guidance.insight_summary.thinker_echo && (
+                        <ThinkerQuote
+                          quote={guidance.insight_summary.thinker_echo}
+                          label="思想共鸣"
+                        />
+                      )}
                     </div>
                   )}
                 </div>
@@ -365,26 +590,58 @@ export default function RecordDetailPage() {
             <section>
               <div className="flex items-center gap-2 mb-4">
                 <History className="w-5 h-5 text-[var(--primary)]" />
-                <h2 className="text-base font-semibold text-[var(--foreground)]">回响</h2>
+                <h2 className="text-base font-semibold text-[var(--foreground)]">
+                  回响
+                </h2>
               </div>
               {echo ? (
                 echo.empty ? (
-                  /* 空态（P0-4）：解释性文案，不落库 */
+                  /* 空态：解释性文案，不落库 */
                   <div className="rounded-[10px] p-5 border border-[var(--border)] bg-[var(--secondary)]/30">
-                    <p className="text-xs text-[var(--muted-foreground)]">🪞 时光回响</p>
-                    <p className="text-sm text-[var(--muted-foreground)] leading-relaxed mt-1">{echo.message}</p>
+                    <p className="text-xs text-[var(--muted-foreground)]">
+                      🪞 时光回响
+                    </p>
+                    <p className="text-sm text-[var(--muted-foreground)] leading-relaxed mt-1">
+                      {echo.message}
+                    </p>
                   </div>
                 ) : (
                   /* 有回响：一次定终身，不提供重新生成入口（Q7c） */
                   <div className="bg-gradient-to-br from-[var(--accent)]/10 to-[var(--secondary)]/10 rounded-[10px] p-5 border border-[var(--accent)]/30 space-y-4">
-                    {echo.echo_content && (<div className="space-y-1"><p className="text-xs text-[var(--muted-foreground)]">🪞 时光回响</p><p className="text-sm text-[var(--foreground)] leading-relaxed">{echo.echo_content}</p></div>)}
-                    {echo.thinker_quote && echo.thinker_quote.thinker && <ThinkerQuote quote={echo.thinker_quote} label="思想回响" />}
+                    {echo.echo_content && (
+                      <div className="space-y-1">
+                        <p className="text-xs text-[var(--muted-foreground)]">
+                          🪞 时光回响
+                        </p>
+                        <p className="text-sm text-[var(--foreground)] leading-relaxed">
+                          {echo.echo_content}
+                        </p>
+                      </div>
+                    )}
+                    {echo.thinker_quote && echo.thinker_quote.thinker && (
+                      <ThinkerQuote
+                        quote={echo.thinker_quote}
+                        label="思想回响"
+                      />
+                    )}
                   </div>
                 )
               ) : (
-                <button onClick={handleEcho} disabled={echoLoading}
-                  className="w-full py-3 rounded-xl border-2 border-dashed border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--primary)] hover:border-[var(--primary)] transition-all text-sm disabled:opacity-50 flex items-center justify-center gap-2">
-                  {echoLoading ? (<><span className="animate-pulse">🔔</span>正在寻找时空中的回响...</>) : (<><span>🔔</span>查看回响</>)}
+                <button
+                  onClick={handleEcho}
+                  disabled={echoLoading}
+                  className="w-full py-3 rounded-xl border-2 border-dashed border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--primary)] hover:border-[var(--primary)] transition-all text-sm disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {echoLoading ? (
+                    <>
+                      <span className="animate-pulse">🔔</span>
+                      正在寻找时空中的回响...
+                    </>
+                  ) : (
+                    <>
+                      <span>🔔</span>查看回响
+                    </>
+                  )}
                 </button>
               )}
             </section>

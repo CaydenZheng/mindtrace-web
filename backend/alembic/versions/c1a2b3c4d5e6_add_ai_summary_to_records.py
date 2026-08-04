@@ -4,7 +4,7 @@ Revision ID: c1a2b3c4d5e6
 Revises: 6b44322dc4b0
 Create Date: 2026-08-03 10:00:00.000000
 
-长记录 AI 概述缓存列（P0-1 分段概述管线）
+长记录 AI 概述缓存列
 """
 from typing import Sequence, Union
 

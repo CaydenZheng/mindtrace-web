@@ -14,7 +14,7 @@ class TestHealth:
         assert resp.status_code == 200
         body = resp.json()
         assert body["status"] == "ok"
-        # P1-13：加深后的健康检查应带依赖探测
+        # 加深后的健康检查应带依赖探测
         assert body["database"] == "ok"
         assert "ai_configured" in body
         assert body["ai_configured"] is False  # 测试环境无 AI_API_KEY
@@ -55,7 +55,7 @@ class TestAuth:
         assert client.get("/api/auth/me").status_code == 403
 
     def test_validation_error_unified_422(self, client):
-        """P1-8：参数校验失败统一 422 格式"""
+        """参数校验失败统一 422 格式"""
         resp = client.post(
             "/api/auth/register",
             json={"username": "x", "password": "short"},  # 用户名 <3 位
@@ -66,7 +66,7 @@ class TestAuth:
         assert "errors" in body
 
     def test_login_rate_limited_429(self, client):
-        """P1-11：登录/注册按 IP 限流，超限返回 429"""
+        """登录/注册按 IP 限流，超限返回 429"""
         # 先注册一个用户供登录尝试（register 与 login 同桶，占 1 次额度）
         client.post("/api/auth/register", json={"username": "ratelimit", "password": "pass1234"})
         # 再登录 9 次（累计 10 次，未超限；凭据错误返回 401）
@@ -219,7 +219,7 @@ class TestThinkGuidanceFlow:
 
 
 # ============================================================
-# AI 未配置（W1.4）：端点返回 503 明确错误而非静默兜底
+# AI 未配置：端点返回 503 明确错误而非静默兜底
 # ============================================================
 
 class TestAINotConfigured:

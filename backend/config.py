@@ -9,10 +9,10 @@ load_dotenv()
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "sqlite:///./mindtrace.db",  # 唯一数据形态：SQLite（2026-08-04 决策）
+    "sqlite:///./mindtrace.db",  # 唯一数据形态：SQLite
 )
 
-# 必填项（2026-08-04 决策）：无默认值，缺失即拒绝启动，防止默认密钥可伪造 JWT
+# 必填项：无默认值，缺失即拒绝启动，防止默认密钥可伪造 JWT
 JWT_SECRET = os.getenv("JWT_SECRET")
 if not JWT_SECRET:
     raise RuntimeError(

@@ -3,7 +3,7 @@ routers/profile.py — 用户画像路由
 GET  /api/profile       — 获取用户画像
 PUT  /api/profile       — 手动编辑画像
 POST /api/profile/refresh — 触发 AI 画像刷新
-P2-9：refresh_profile_background 供 records 后台任务静默调用
+refresh_profile_background 供 records 后台任务静默调用
 """
 import json
 from datetime import datetime
@@ -187,7 +187,7 @@ async def _refresh_profile_logic(db: Session, user: User) -> tuple:
 
 async def refresh_profile_background(user_id: str):
     """后台静默刷新画像（独立 session，异常静默，不阻塞主流程）。
-    P2-9：records.create_record 在记录数为 10 的倍数时通过 BackgroundTasks 调用。
+    records.create_record 在记录数为 10 的倍数时通过 BackgroundTasks 调用。
     """
     db = SessionLocal()
     try:

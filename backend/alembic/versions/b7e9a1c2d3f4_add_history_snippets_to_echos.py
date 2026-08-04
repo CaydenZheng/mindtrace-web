@@ -1,4 +1,4 @@
-"""add: history_snippets column to echos (回响历史片段落库, W2.5 bug②)
+"""add: history_snippets column to echos (回响历史片段落库)
 
 Revision ID: b7e9a1c2d3f4
 Revises: c1a2b3c4d5e6

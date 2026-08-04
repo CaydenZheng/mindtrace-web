@@ -24,7 +24,7 @@ from routers import (
     memory_router,
 )
 
-# ---- 统一日志（P1-7）：AI 故障排查的关键基础设施 ----
+# ---- 统一日志：AI 故障排查的关键基础设施 ----
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
@@ -46,7 +46,7 @@ async def ai_not_configured_handler(request, exc: AINotConfiguredError):
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request, exc: RequestValidationError):
-    """参数校验失败 → 统一 422 格式（P1-8），前端错误处理有据可依"""
+    """参数校验失败 → 统一 422 格式，前端错误处理有据可依"""
     return JSONResponse(
         status_code=422,
         content={
@@ -58,7 +58,7 @@ async def validation_exception_handler(request, exc: RequestValidationError):
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request, exc: Exception):
-    """全局兜底：记日志 + 脱敏返回（P1-8），不向客户端泄露堆栈"""
+    """全局兜底：记日志 + 脱敏返回，不向客户端泄露堆栈"""
     logger.exception("未处理异常: %s %s", request.method, request.url.path)
     return JSONResponse(status_code=500, content={"detail": "服务器内部错误"})
 
@@ -84,7 +84,7 @@ app.include_router(memory_router)
 
 @app.get("/api/health")
 def health_check():
-    """健康检查（P1-13 加深）：探测数据库连通性 + AI 配置状态"""
+    """健康检查：探测数据库连通性 + AI 配置状态"""
     database_status = "ok"
     try:
         with engine.connect() as conn:

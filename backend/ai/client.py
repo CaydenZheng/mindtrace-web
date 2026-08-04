@@ -7,7 +7,7 @@ from typing import Optional, Tuple
 import httpx
 from config import AI_API_KEY, AI_BASE_URL, AI_MODEL
 
-logger = logging.getLogger("mindtrace.ai")  # P1-7：AI 调用统一日志
+logger = logging.getLogger("mindtrace.ai")  # AI 调用统一日志
 
 MAX_RETRIES = 2
 
@@ -15,7 +15,7 @@ MAX_RETRIES = 2
 class AINotConfiguredError(Exception):
     """AI_API_KEY 未配置时抛出（在 call_ai 的 try 之外），由 main.py 统一转为 503。
 
-    2026-08-04 决策：缺失密钥不再静默返回空串/兑底，而是给前端明确错误。
+    缺失密钥不再静默返回空串/兜底，而是给前端明确错误。
     """
 
 

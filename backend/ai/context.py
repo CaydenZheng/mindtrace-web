@@ -1,5 +1,5 @@
 """
-ai/context.py — 记录上下文装配（P0-1 分段概述管线）
+ai/context.py — 记录上下文装配（长记录分段概述管线）
 
 统一入口 get_record_context(record, db)：
 - 记录 <= CONTENT_BUDGET 字符 → 直接返回原文

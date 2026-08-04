@@ -1,4 +1,4 @@
-# MindTrace 前端镜像 — 多阶段构建（第 1 层交付：Docker 即开即用）
+# MindTrace 前端镜像 — 多阶段构建（Docker 即开即用）
 # 构建：npm ci → next build；运行：node 精简环境 → next start
 
 # ---------- 构建阶段 ----------

@@ -1,5 +1,5 @@
 """
-middleware/rate_limit.py — 登录/注册 IP 限流（P1-11，防爆破/撞库）
+middleware/rate_limit.py — 登录/注册 IP 限流（防爆破/撞库）
 
 内存滑动窗口，按 (IP, 分组) 分桶；只保护 auth 端点，不干预 AI 请求
 （AI 侧限流走 ai/hooks.py 的 RateLimitHook，按 user+request_type 分桶）。

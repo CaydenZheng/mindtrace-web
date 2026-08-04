@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # ============================================================
-# MindTrace 数据备份脚本（W4.3，第 1 层交付）
+# MindTrace 数据备份脚本
 # 用法：./backup.sh [目标目录]   （默认 backups/）
 # SQLite 备份 = 复制文件。数据来源：
 #   - Docker 部署：从 backend 容器 volume（/data/mindtrace.db）复制

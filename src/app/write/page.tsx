@@ -16,7 +16,7 @@ export default function WritePage() {
   const [showDatePicker, setShowDatePicker] = useState(false);
 
   useEffect(() => {
-    setRecordDate(new Date().toLocaleDateString("sv-SE"));  // YYYY-MM-DD 本地时区
+    setRecordDate(new Date().toLocaleDateString("sv-SE")); // YYYY-MM-DD 本地时区
   }, []);
 
   const hasContent = content.trim().length > 0;
@@ -40,8 +40,12 @@ export default function WritePage() {
     if (!content.trim() || saving) return;
     setSaving(true);
     try {
-      const record = await recordsApi.create(content.trim(), title.trim() || undefined, recordDate);
-      // P2-8：带 auto=1 标记，详情页据此判断是否自动生成思考引导（取决于设置）
+      const record = await recordsApi.create(
+        content.trim(),
+        title.trim() || undefined,
+        recordDate,
+      );
+      // 带 auto=1 标记，详情页据此判断是否自动生成思考引导（取决于设置）
       router.push(`/record/${record.id}?auto=1`);
     } catch (err) {
       showError("保存失败，请检查网络连接");
@@ -72,30 +76,46 @@ export default function WritePage() {
       <div className="min-h-screen bg-[var(--background)]">
         <header className="sticky top-0 z-10 bg-[var(--background)]/80 backdrop-blur-sm border-b border-[var(--border)]">
           <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
-            <button onClick={handleBack}
-              className="flex items-center gap-1.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
-              <ArrowLeft className="w-4 h-4" /><span className="text-sm">返回</span>
+            <button
+              onClick={handleBack}
+              className="flex items-center gap-1.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span className="text-sm">返回</span>
             </button>
             <div className="flex items-center gap-3">
               {/* 日期 */}
               <div className="relative">
-                <button onClick={() => setShowDatePicker(!showDatePicker)}
-                  className="flex items-center gap-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
+                <button
+                  onClick={() => setShowDatePicker(!showDatePicker)}
+                  className="flex items-center gap-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
+                >
                   <Calendar className="w-3.5 h-3.5" />
                   {formatDateLabel(recordDate)}
                 </button>
                 {showDatePicker && (
                   <div className="absolute top-8 left-0 bg-white rounded-xl shadow-lg border border-[var(--border)] p-2 z-20">
-                    <input type="date" value={recordDate}
-                      onChange={(e) => { setRecordDate(e.target.value); setShowDatePicker(false); }}
-                      className="text-sm border border-[var(--border)] rounded-lg px-2 py-1 outline-none focus:border-[var(--primary)]" />
+                    <input
+                      type="date"
+                      value={recordDate}
+                      onChange={(e) => {
+                        setRecordDate(e.target.value);
+                        setShowDatePicker(false);
+                      }}
+                      className="text-sm border border-[var(--border)] rounded-lg px-2 py-1 outline-none focus:border-[var(--primary)]"
+                    />
                   </div>
                 )}
               </div>
-              <span className="text-xs text-[var(--muted-foreground)]/50">Ctrl+Enter</span>
-              <button onClick={handleSave} disabled={!content.trim() || saving}
+              <span className="text-xs text-[var(--muted-foreground)]/50">
+                Ctrl+Enter
+              </span>
+              <button
+                onClick={handleSave}
+                disabled={!content.trim() || saving}
                 className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-white text-sm font-medium transition-all
-                  bg-[var(--primary)] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed">
+                  bg-[var(--primary)] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
                 <Send className="w-4 h-4" />
                 <span>{saving ? "保存中..." : "保存"}</span>
               </button>
@@ -109,7 +129,9 @@ export default function WritePage() {
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.preventDefault();
+            }}
             placeholder="给这段思考一个标题（可选）"
             className="w-full bg-transparent text-2xl font-semibold text-[var(--foreground)]
               placeholder:text-[var(--muted-foreground)]/30 outline-none mb-6

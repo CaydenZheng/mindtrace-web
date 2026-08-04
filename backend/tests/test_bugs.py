@@ -1,5 +1,5 @@
 """
-test_bugs.py — 两个已知 bug 的回归测试（交付书 W2.5，TDD：先写失败测试再修复）
+test_bugs.py — 两个已知 bug 的回归测试（TDD：先写失败测试再修复）
 
 bug ① generate-questions 的 recent_questions 去重检查传空数组
        → 连续生成完全相同/高度相似的问题时，去重惩罚从未生效

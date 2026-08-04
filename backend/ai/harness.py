@@ -168,7 +168,7 @@ def is_json_truncated(raw: str) -> bool:
 
 
 # ============================================================
-# 文本后处理工具（P0-2 单问句 / P0-3 思想共鸣规范化）
+# 文本后处理工具（单问句提取 / 思想共鸣规范化）
 # ============================================================
 
 QUESTION_END_RE = re.compile(r'[？?。；;!！\n]')
@@ -190,7 +190,7 @@ def extract_first_question(text: str) -> str:
 
 
 def _normalize_thinker_quote(raw_quote: dict) -> Optional[dict]:
-    """规范化 thinker_echo / thinker_quote 字段（P0-3）。
+    """规范化 thinker_echo / thinker_quote 字段（思想共鸣）。
 
     - source: 剥除首尾《》与引号，只留书名；空则置 None
     - thinker: 若含《》或“著/作”字样，剥离书名只留人名；空则置 None

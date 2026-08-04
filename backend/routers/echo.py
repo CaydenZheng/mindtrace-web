@@ -32,10 +32,10 @@ from ai.prompts.registry import fill_template
 from ai.hooks import HookContext, create_default_pipeline
 from ai.tones import get_tone_instruction
 
-# 回响端点独立 Hook 管线（P1-7：echo 与 generate/analyze 限流分桶）
+# 回响端点独立 Hook 管线（echo 与 generate/analyze 限流分桶）
 _echo_pipeline = create_default_pipeline()
 
-# connection 字数上限（P1-5，与 mirror 对齐）
+# connection 字数上限（与 mirror 对齐）
 MAX_ECHO_CONNECTION = 200
 
 # 停用词（规则关键词提取兜底用）
@@ -121,7 +121,7 @@ async def generate_echo(
     if not record:
         raise HTTPException(status_code=404, detail="记录不存在")
 
-    # Hook 前置检查（P1-7）：回响端点补齐限流与内容长度保护
+    # Hook 前置检查：回响端点补齐限流与内容长度保护
     ctx = HookContext(user_id=current_user.id, request_type="echo")
     ctx.metadata["records"] = [{"content": record.content}]
     ctx = await _echo_pipeline.run_pre(ctx)
@@ -194,7 +194,7 @@ async def generate_echo(
         history_snippets = None
         selected_indices = None
 
-    # 7.1 AI 语义筛选（P0-4）：按 selected_indices 过滤候选，只保留真正相关的
+    # 7.1 AI 语义筛选：按 selected_indices 过滤候选，只保留真正相关的
     if isinstance(selected_indices, list) and selected_indices:
         filtered = []
         for idx in selected_indices:
@@ -220,11 +220,11 @@ async def generate_echo(
         )
         return {"empty": True, "message": message, "scanned": scanned, "theme": theme}
 
-    # 7.2 思想共鸣规范化（P0-3）
+    # 7.2 思想共鸣规范化
     if thinker_quote:
         thinker_quote = _normalize_thinker_quote(thinker_quote)
 
-    # 7.3 字数硬上限（P1-5）：connection ≤ 200 字，按句边界裁剪
+    # 7.3 字数硬上限：connection ≤ 200 字，按句边界裁剪
     if echo_content:
         clipped = clip_by_sentence(echo_content, MAX_ECHO_CONNECTION)
         if clipped != echo_content:
@@ -320,7 +320,7 @@ def _match_related_records(
     user_profile: str = "",
     limit: int = 8,
 ) -> List[Record]:
-    """基于关键词多维打分匹配历史记录（P0-4：全量 + 语义相似度 + 画像主题）"""
+    """基于关键词多维打分匹配历史记录（全量 + 语义相似度 + 画像主题）"""
     if not keywords:
         return []
 

@@ -1,6 +1,6 @@
 """
 ai/prompts/v1_condense_record.py — 长记录概述 prompt v1
-P0-1 分段概述管线：忠实压缩长记录，保留"真实的思考瞬间"。
+长记录分段概述管线：忠实压缩长记录，保留"真实的思考瞬间"。
 只压缩、不解读、不添加；用于生成引导/总结/回响前的输入预算控制。
 """
 from ai.templates.types import PromptTemplate
