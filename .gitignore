@@ -11,6 +11,7 @@ backend/.env
 # 数据与 Python 产物
 backend/mindtrace.db
 *.db
+backups/
 __pycache__/
 *.pyc
 .pytest_cache/
