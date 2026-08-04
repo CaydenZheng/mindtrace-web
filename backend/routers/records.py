@@ -217,7 +217,7 @@ def delete_record(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """软删除记录"""
+    """删除记录：级联清理其思考引导与回响（物理删除，不可恢复）"""
     record = (
         db.query(Record)
         .filter(Record.id == record_id, Record.user_id == current_user.id, Record.is_deleted == False)
@@ -225,7 +225,10 @@ def delete_record(
     )
     if not record:
         raise HTTPException(status_code=404, detail="记录不存在")
-    record.is_deleted = True
-    record.updated_at = datetime.now(timezone.utc)
+
+    # 级联清理关联数据，避免孤儿残留
+    db.query(Echo).filter(Echo.record_id == record_id).delete()
+    db.query(ThinkGuidance).filter(ThinkGuidance.record_id == record_id).delete()
+    db.delete(record)
     db.commit()
     return None

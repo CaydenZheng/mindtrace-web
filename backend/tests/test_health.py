@@ -4,6 +4,11 @@ test_health.py — 健康检查 + 关键路由冒烟（不依赖真实 AI API ke
 """
 import pytest
 
+from models.user import User
+from models.record import Record
+from models.think_guidance import ThinkGuidance
+from models.echo import Echo
+
 # ============================================================
 # 健康检查
 # ============================================================
@@ -111,9 +116,32 @@ class TestRecords:
         assert upd.status_code == 200
         assert upd.json()["content"] == "改过的内容，依然很长。"
 
-        # 删除（软删除）
+        # 删除（物理删除）
         assert auth_client.delete(f"/api/records/{record_id}").status_code == 204
         assert auth_client.get(f"/api/records/{record_id}").status_code == 404
+
+    def test_delete_cascades_guidance_and_echo(self, auth_client, create_record, db_session):
+        """删除记录：级联清理思考引导与回响（无孤儿残留）"""
+        record_id, _ = create_record("加班到深夜，回家路上很安静，但内心有一种平静。")
+        user = db_session.query(User).filter(User.username == "tester").first()
+        assert user is not None
+        db_session.add(ThinkGuidance(
+            id="tg-del-1", record_id=record_id, user_id=user.id,
+            questions=[], insight_summary=None, harness_score=0.0, status="pending",
+        ))
+        db_session.add(Echo(
+            id="echo-del-1", record_id=record_id, user_id=user.id,
+            related_record_ids=[], echo_content="回响", history_snippets=[],
+            thinker_quote=None, harness_score=0.0,
+        ))
+        db_session.commit()
+
+        assert auth_client.delete(f"/api/records/{record_id}").status_code == 204
+
+        # 记录与关联数据全部物理删除
+        assert db_session.query(Record).filter(Record.id == record_id).first() is None
+        assert db_session.query(ThinkGuidance).filter(ThinkGuidance.record_id == record_id).first() is None
+        assert db_session.query(Echo).filter(Echo.record_id == record_id).first() is None
 
     def test_other_user_record_404(self, auth_client, create_record, client):
         record_id, _ = create_record("别人的记录内容，长度足够。")
