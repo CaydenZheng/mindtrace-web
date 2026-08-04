@@ -19,6 +19,7 @@ from ai.prompts.v1_summarize_day import v1_summarize_day
 from ai.prompts.v2_summarize_day import v2_summarize_day
 from ai.prompts.v3_generate import v3_generate_question
 from ai.prompts.v3_0_generate import v3_0_generate_question
+from ai.prompts.v3_1_generate import v3_1_generate_question
 from ai.prompts.v3_analyze import v3_analyze_answer
 from ai.prompts.v1_extract_keywords import v1_extract_keywords
 from ai.prompts.v1_echo import v1_echo
@@ -50,7 +51,8 @@ register(v2_summarize_memory)
 register(v1_summarize_day)
 register(v2_summarize_day)
 register(v3_0_generate_question)  # 旧版 v3.0（保留供回滚/对照）
-register(v3_generate_question)  # 当前主力 v3.1（最后注册 = get_latest）
+register(v3_1_generate_question)  # 旧版 v3.1（保留供回滚/对照）
+register(v3_generate_question)  # 当前主力 v3.2（最后注册 = get_latest）
 register(v3_analyze_answer)
 register(v1_extract_keywords)
 register(v1_echo)
