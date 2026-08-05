@@ -13,13 +13,15 @@
 
 ### ② 保留旧版（版本号机制）
 
-```bash
-# 以 generate_question 为例：当前 v3.X → 新建旧版文件（常量改名，version 保持旧值）
-cp backend/ai/prompts/v3_generate.py backend/ai/prompts/v3_0_generate.py
-# 编辑新文件：v3_0_generate_question = PromptTemplate(version="3.0", ...)
-```
+当前体系：主力文件 `v3_generate.py`（version="3.2"），旧版归档为 `v3_0_generate.py`（3.0）、`v3_1_generate.py`（3.1），registry 按旧→新顺序注册。升级流程：
 
-- 在 `registry.py` 中 import 旧版并 `register()`，**位置必须在新版 register 之前**（保证 get_latest 返回新版）
+```bash
+# 以 generate_question 升 3.3 为例：
+# 1) 旧版归档：当前主力复制为 v3_2_generate.py（常量改名 v3_2_generate_question，version 保持 "3.2"）
+cp backend/ai/prompts/v3_generate.py backend/ai/prompts/v3_2_generate.py
+# 2) 主力文件 v3_generate.py 内容更新，version 改为 "3.3"
+# 3) registry.py：import v3_2_generate 并 register()，位置必须在 v3_generate 的 register 之前（保证 get_latest 返回新版）
+```
 
 ### ③ 改模板
 
