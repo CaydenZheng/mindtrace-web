@@ -2,6 +2,13 @@
 
 > 你写下思考，AI 做你的镜子。
 
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
+  <a href="https://github.com/CaydenZheng/mindtrace-web/actions"><img src="https://img.shields.io/github/actions/workflow/status/CaydenZheng/mindtrace-web/ci.yml" alt="CI"></a>
+  <img src="https://img.shields.io/badge/tests-91%20passed-brightgreen" alt="Tests: 91 passed">
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs Welcome"></a>
+</p>
+
 MindTrace 是一款**本地优先、全开源**的 AI 随记与自我洞察工具，为有深度思考习惯的人而做。
 
 针对主流日记产品商业化泛滥、隐私不可控的痛点，我们回归记录的本质：为深度思考提供倾泻出口，用 AI 反射你的内心。AI 在这里不是导师、不是聊伴，也不是心理医生——它是一面会提问的镜子，只帮你向更深处探索自己。
@@ -12,6 +19,25 @@ MindTrace 是一款**本地优先、全开源**的 AI 随记与自我洞察工�
 - **极致克制，回归记录本质**：无广告、无会员、无打卡推送、无社交功能，空白编辑器只为真实思考时刻服务，让内容成为唯一视觉焦点
 - **镜子式 AI 辅助洞察**：内置思考引导、洞察总结、追问、回响、用户画像五大能力，所有输出经过质量兜底机制校验，稳定可靠
 - **全栈开源，高度可塑**：提供 Docker 一键部署方案，完整源码与标准化开发文档开放；内置 Skills 与 AGENT 开发体系，支持自由定制与二次开发
+
+## 📸 界面预览
+
+<p align="center">
+  <img src="screenshots/01-home.png" alt="主页：小月历 · 记录时间线 · 可引导标记 · 那天今日" width="100%" />
+</p>
+
+<table>
+  <tr>
+    <td><img src="screenshots/02-write.png" alt="书写页：标题 · 日期 · 自由书写" width="100%" /></td>
+    <td><img src="screenshots/03-summary.png" alt="洞察总结：我看见 · 可能没注意到的 · 与过去的联系" width="100%" /></td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/04-profile.png" alt="用户画像：特质描述 · 思维模型" width="100%" /></td>
+    <td><img src="screenshots/05-setting.png" alt="设置：AI 语气 · 脱敏 · AI 参数 · 导出" width="100%" /></td>
+  </tr>
+</table>
+
+<p align="center">主页 · 书写页 · 洞察总结 · 用户画像 · 设置</p>
 
 ## ✨ 核心功能
 
