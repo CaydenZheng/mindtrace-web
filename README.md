@@ -134,6 +134,8 @@ anonymize.py（出站脱敏：用户自填敏感词替换为「已脱敏」，�
 
 ## 🚀 快速开始（Docker 部署，无需安装 node/python）
 
+> 本项目定位为 **Web 应用框架**（前端 + 后端需持续运行服务，非单机/移动应用）；如需桌面离线单机（Tauri 封装）或手机 APK（WebView/TWA 壳），需在此框架上自行二次封装。
+
 > 唯一需要提前准备的：一个 **AI API 密钥**（推荐 [DeepSeek 开放平台](https://platform.deepseek.com)，OpenAI 兼容服务均可）。
 
 **前提**：已安装 [Docker](https://www.docker.com/products/docker-desktop/)（Windows 用户请使用 **Git Bash** 运行下面的命令）。
