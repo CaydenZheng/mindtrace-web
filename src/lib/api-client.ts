@@ -91,6 +91,11 @@ async function request<T>(
       return undefined as T;
     }
 
+    // 原始响应（非 JSON 内容，如 md/txt 导出）直接返回文本
+    if (options?.rawResponse) {
+      return (await response.text()) as unknown as T;
+    }
+
     const data = await response.json();
 
     if (!response.ok) {
@@ -117,8 +122,11 @@ async function request<T>(
 // REST 风格导出
 // ============================================================
 export const api = {
-  get: <T>(path: string, body?: any, options?: { withTotal?: boolean }) =>
-    request<T>("GET", path, body, options),
+  get: <T>(
+    path: string,
+    body?: any,
+    options?: { withTotal?: boolean; rawResponse?: boolean },
+  ) => request<T>("GET", path, body, options),
   post: <T>(path: string, body?: any) => request<T>("POST", path, body),
   put: <T>(path: string, body?: any) => request<T>("PUT", path, body),
   delete: <T>(path: string, body?: any) => request<T>("DELETE", path, body),
@@ -146,9 +154,11 @@ export const authApi = {
   updateProfile: (data: { username?: string; nickname?: string }) =>
     api.put<any>("/api/auth/profile", data),
   export: (format: "json" | "md" | "txt" = "json") =>
-    api.get<any>(
-      `/api/auth/export${format === "json" ? "" : `?format=${format}`}`,
-    ),
+    format === "json"
+      ? api.get<any>("/api/auth/export")
+      : api.get<string>(`/api/auth/export?format=${format}`, undefined, {
+          rawResponse: true,
+        }),
   deleteAccount: (password: string) =>
     api.delete<any>("/api/auth/account", { password }),
 };
