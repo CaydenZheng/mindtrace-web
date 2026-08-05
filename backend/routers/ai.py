@@ -18,7 +18,7 @@ from models.fault_snapshot import FaultSnapshot
 from models.ai_evaluation import AIEvaluation
 from middleware.auth import get_current_user
 from utils import fmt_datetime
-from ai.client import call_ai_with_retry, TOKENS_GENERATE, TOKENS_FOLLOW_UP, TOKENS_SUMMARIZE
+from ai.client import call_ai_with_retry, TOKEN_LIMITS, resolve_max_tokens
 from ai.context import get_record_context
 from ai.anonymize import anonymize_text, get_sensitive_words
 from ai.harness import (
@@ -122,7 +122,7 @@ async def generate_questions(
 
     raw, attempts = await call_ai_with_retry(
         list(filled.messages),
-        max_tokens=TOKENS_GENERATE,
+        max_tokens=resolve_max_tokens("generate_questions", current_user.preferences),
         json_object=True,
         reasoning_effort="low",  # 生成问题保留轻度思考，减少 reasoning 对预算的占用
     )
@@ -301,8 +301,11 @@ async def analyze_answer_v3(
     if not filled:
         raise HTTPException(status_code=500, detail="AI 模板未找到")
 
-    # 按功能差异化 max_tokens；追问内容短，关闭推理防止 reasoning_content 吃满预算
-    max_tok = TOKENS_FOLLOW_UP if body.action == "follow_up" else TOKENS_SUMMARIZE
+    # 按功能差异化 max_tokens（支持设置页用户覆盖）；追问内容短，关闭推理防止 reasoning_content 吃满预算
+    max_tok = resolve_max_tokens(
+        "follow_up" if body.action == "follow_up" else "summarize",
+        current_user.preferences,
+    )
     raw, attempts = await call_ai_with_retry(
         list(filled.messages),
         max_tokens=max_tok,
@@ -444,6 +447,22 @@ def _format_user_profile_for_prompt(memory_str: str) -> str:
             parts.append(f"正在发展的方向：{'；'.join(edges)}")
 
     return "\n".join(parts)
+
+
+# ============================================================
+# AI 参数（设置页 max_tokens 调配器用）
+# ============================================================
+
+@router.get("/params")
+def get_ai_params(
+    current_user: User = Depends(get_current_user),
+):
+    """返回 AI 五功能 max_tokens 默认定档 + 当前用户的覆盖值（仅合法 key）"""
+    overrides = (current_user.preferences or {}).get("max_tokens") or {}
+    return {
+        "defaults": TOKEN_LIMITS,
+        "overrides": {k: v for k, v in overrides.items() if k in TOKEN_LIMITS},
+    }
 
 
 # ============================================================

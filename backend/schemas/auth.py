@@ -40,6 +40,7 @@ class PreferencesUpdate(BaseModel):
     auto_guidance: Optional[bool] = Field(None, description="自动生成思考引导")
     anonymize: Optional[bool] = Field(None, description="发送前脱敏")
     sensitive_words: Optional[List[str]] = Field(None, description="自定义敏感词列表（发送前脱敏用）")
+    max_tokens: Optional[dict] = Field(None, description="AI 五功能 max_tokens 覆盖（key: generate_questions/follow_up/summarize/echo/profile）")
 
 
 class DeleteAccountRequest(BaseModel):

@@ -18,7 +18,7 @@ from database import get_db, SessionLocal
 from models.user import User
 from models.record import Record
 from middleware.auth import get_current_user
-from ai.client import call_ai_with_retry, TOKENS_PROFILE
+from ai.client import call_ai_with_retry, TOKENS_PROFILE, resolve_max_tokens
 from ai.harness import extract_json, is_json_truncated, _try_repair_truncated_json
 from ai.anonymize import anonymize_text, get_sensitive_words
 from ai.prompts.registry import fill_template
@@ -158,7 +158,7 @@ async def _refresh_profile_logic(db: Session, user: User) -> tuple:
     if not filled:
         raise HTTPException(status_code=500, detail="画像模板未找到")
 
-    raw, _ = await call_ai_with_retry(list(filled.messages), max_tokens=TOKENS_PROFILE, json_object=True)
+    raw, _ = await call_ai_with_retry(list(filled.messages), max_tokens=resolve_max_tokens("profile", user.preferences), json_object=True)
     if not raw:
         raise HTTPException(status_code=500, detail="AI 调用失败")
 

@@ -150,3 +150,33 @@ TOKENS_ECHO = 3072        # 回响：reasoning + connection+history_snippets+thi
 TOKENS_KEYWORDS = 256     # 关键词提取：关闭推理后 256 足够
 TOKENS_PROFILE = 3072     # 用户画像：reasoning + trait_description+mental_model
 TOKENS_CONDENSE = 1536    # 长记录概述：reasoning + essence+key_details+raw_moments+unresolved
+
+# ============================================================
+# 五主功能 max_tokens 调配（设置页调配器）
+# TOKEN_LIMITS 为默认定档；用户可在设置页覆盖（存 preferences.max_tokens）
+# 范围钳制：防止用户调得过小导致思考吃满预算 content 为空（功能降级）
+# ============================================================
+TOKEN_LIMITS = {
+    "generate_questions": TOKENS_GENERATE,
+    "follow_up": TOKENS_FOLLOW_UP,
+    "summarize": TOKENS_SUMMARIZE,
+    "echo": TOKENS_ECHO,
+    "profile": TOKENS_PROFILE,
+}
+
+TOKEN_MIN = 256   # 下限：再小则 reasoning 吃满预算，content 为空（历史教训）
+TOKEN_MAX = 8192  # 上限：控制成本与延迟
+
+
+def resolve_max_tokens(key: str, prefs=None) -> int:
+    """返回某功能最终 max_tokens：用户覆盖优先（钳制在安全范围），否则默认定档。"""
+    if not prefs:
+        return TOKEN_LIMITS[key]
+    override = (prefs.get("max_tokens") or {}).get(key)
+    if override is None:
+        return TOKEN_LIMITS[key]
+    try:
+        value = int(override)
+    except (TypeError, ValueError):
+        return TOKEN_LIMITS[key]
+    return max(TOKEN_MIN, min(TOKEN_MAX, value))

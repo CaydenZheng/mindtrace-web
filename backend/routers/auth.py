@@ -21,6 +21,7 @@ from models.ai_evaluation import AIEvaluation
 from models.fault_snapshot import FaultSnapshot
 from schemas.auth import RegisterRequest, LoginRequest, TokenResponse, UserOut, PreferencesUpdate, DeleteAccountRequest, UpdateProfileRequest
 from ai.anonymize import normalize_words
+from ai.client import TOKEN_LIMITS, TOKEN_MIN, TOKEN_MAX
 from middleware.auth import create_jwt_token, get_current_user
 from middleware.rate_limit import rate_limit_auth
 from utils import fmt_datetime
@@ -136,6 +137,13 @@ def update_preferences(
         prefs["anonymize"] = body.anonymize
     if body.sensitive_words is not None:
         prefs["sensitive_words"] = normalize_words(body.sensitive_words)
+    if body.max_tokens is not None:
+        # 只接受五主功能 key，值钳制在安全范围，非法项丢弃
+        normalized = {}
+        for k, v in (body.max_tokens or {}).items():
+            if k in TOKEN_LIMITS and isinstance(v, (int, float)):
+                normalized[k] = max(TOKEN_MIN, min(TOKEN_MAX, int(v)))
+        prefs["max_tokens"] = normalized
     current_user.preferences = prefs
     db.commit()
     db.refresh(current_user)

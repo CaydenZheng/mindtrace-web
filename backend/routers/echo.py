@@ -18,7 +18,7 @@ from models.user import User
 from schemas.echo import EchoOut
 from middleware.auth import get_current_user
 from utils import fmt_datetime
-from ai.client import call_ai_with_retry, TOKENS_ECHO, TOKENS_KEYWORDS
+from ai.client import call_ai_with_retry, TOKENS_ECHO, TOKENS_KEYWORDS, resolve_max_tokens
 from ai.context import get_record_context
 from ai.anonymize import anonymize_text, get_sensitive_words
 from ai.harness import (
@@ -172,7 +172,7 @@ async def generate_echo(
     if not filled:
         raise HTTPException(status_code=500, detail="回响模板未找到")
 
-    raw, attempts = await call_ai_with_retry(list(filled.messages), max_tokens=TOKENS_ECHO, json_object=True)
+    raw, attempts = await call_ai_with_retry(list(filled.messages), max_tokens=resolve_max_tokens("echo", current_user.preferences), json_object=True)
     if not raw:
         raise HTTPException(status_code=500, detail="AI 调用失败")
 
