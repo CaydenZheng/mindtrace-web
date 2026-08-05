@@ -5,15 +5,21 @@
 
 ## 定档对照表（当前现状，改前先看）
 
-| 功能       | max_tokens | thinking | effort | 常量/调用处                            |
-| ---------- | ---------- | -------- | ------ | -------------------------------------- |
-| 生成问题   | 2048       | 开       | low    | `TOKENS_GENERATE`，`routers/ai.py`     |
-| 追问       | 512        | **关**   | -      | `TOKENS_FOLLOW_UP`，`routers/ai.py`    |
-| 洞察总结   | 3072       | 开       | high   | `TOKENS_SUMMARIZE`，`routers/ai.py`    |
-| 回响       | 3072       | 开       | high   | `TOKENS_ECHO`，`routers/echo.py`       |
-| 关键词提取 | 256        | **关**   | -      | `TOKENS_KEYWORDS`，`routers/echo.py`   |
-| 用户画像   | 3072       | 开       | high   | `TOKENS_PROFILE`，`routers/profile.py` |
-| 长记录概述 | 1536       | 开       | low    | `TOKENS_CONDENSE`，`ai/context.py`     |
+| 功能       | max_tokens | thinking | effort | 常量/调用处                                            |
+| ---------- | ---------- | -------- | ------ | ------------------------------------------------------ |
+| 生成问题   | 2048       | 开       | low    | `TOKEN_LIMITS["generate_questions"]`，`routers/ai.py`  |
+| 追问       | 512        | **关**   | -      | `TOKEN_LIMITS["follow_up"]`，`routers/ai.py`           |
+| 洞察总结   | 3072       | 开       | high   | `TOKEN_LIMITS["summarize"]`，`routers/ai.py`           |
+| 回响       | 3072       | 开       | high   | `TOKEN_LIMITS["echo"]`，`routers/echo.py`              |
+| 关键词提取 | 256        | **关**   | -      | `TOKENS_KEYWORDS`，`routers/echo.py`（**不纳入调配**） |
+| 用户画像   | 3072       | 开       | high   | `TOKEN_LIMITS["profile"]`，`routers/profile.py`        |
+| 长记录概述 | 1536       | 开       | low    | `TOKENS_CONDENSE`，`ai/context.py`（**不纳入调配**）   |
+
+⚠️ **五主功能 max_tokens 可被用户覆盖（设置页「AI 参数」调配器）**：
+
+- 用户覆盖存 `preferences.max_tokens`，由 `client.py` 的 `resolve_max_tokens(key, prefs)` 解析（覆盖优先，钳制 256-8192，非法值回退默认）
+- **改默认值要改 `TOKEN_LIMITS`**（`ai/client.py`），不要只改调用处的裸常量；调用处一律走 `resolve_max_tokens`
+- 前端默认值由 `GET /api/ai/params` 下发（`TOKEN_LIMITS` 直出），改默认值**不需要**改前端
 
 ⚠️ **deepseek-v4-flash 思考模式机制**：`reasoning_content` 计入 max_tokens 预算；预算不足时 content 为空但**无报错**（表现为"AI 调用失败"）。低复杂度任务关思考，高价值任务给足预算。**调小谨慎，调大可放心。**
 
@@ -26,7 +32,10 @@
 
 ### ② 改参数
 
-- 改 `client.py` 常量，或改调用处的 `max_tokens= / disable_thinking= / reasoning_effort=` 传参
+- 五主功能默认值：改 `client.py` 的 `TOKEN_LIMITS`（`TOKEN_LIMITS[key] = 新值`），调用处无需动（已统一走 `resolve_max_tokens`）
+- 关键词提取/长记录概述（不纳入调配）：改 `TOKENS_KEYWORDS` / `TOKENS_CONDENSE` 或调用处传参
+- 思考开关 / effort：改调用处的 `disable_thinking=` / `reasoning_effort=` 传参
+- ⚠️ 检查是否被用户覆盖：`preferences.max_tokens` 中的值优先级高于新默认值；改默认值后旧覆盖仍生效，需提示存量用户重置或同步迁移
 
 ### ③ 改字数上限（如有）→ 三处联动，缺一不可
 
@@ -55,7 +64,8 @@ cd backend && python -m pytest -q
 
 ## 验证清单
 
-- [ ] 后端日志 `[AI]` 行参数符合预期
+- [ ] 后端日志 `[AI]` 行参数符合预期（注意：有用户覆盖时显示的是覆盖值）
 - [ ] 无"content 为空但无报错"（reasoning 吃满）
-- [ ] pytest 全绿
+- [ ] pytest 全绿（含 `tests/test_ai_params.py` 的钳制/回退用例）
 - [ ] AI 输出字数/数量在限内（冒烟全文核对）
+- [ ] 如改 `TOKEN_LIMITS`：`/api/ai/params` 默认表已同步（无需改前端）
