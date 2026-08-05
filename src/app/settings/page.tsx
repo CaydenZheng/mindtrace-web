@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, LogOut, Download, Trash2 } from "lucide-react";
-import { useTheme } from "next-themes";
 import { AuthGuard } from "@/app/components/AuthGuard";
 import { authApi, preferencesApi, clearToken } from "@/lib/api-client";
 import { showError } from "@/lib/toast-utils";
@@ -20,11 +19,6 @@ export default function SettingsPage() {
     "username" | "nickname" | null
   >(null);
   const [editValue, setEditValue] = useState("");
-
-  // 深色主题（hydration 安全：mounted 前不渲染激活态）
-  const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     (async () => {
@@ -91,13 +85,22 @@ export default function SettingsPage() {
   const handleExport = async (format: "json" | "md" | "txt") => {
     try {
       const data = await authApi.export(format);
-      const blob = new Blob([JSON.stringify(data, null, 2)], {
-        type: "application/json",
-      });
+      let blob: Blob;
+      let ext = format;
+      if (format === "json") {
+        blob = new Blob([JSON.stringify(data, null, 2)], {
+          type: "application/json",
+        });
+      } else {
+        // md/txt：后端返回纯文本（text/markdown / text/plain），直接落盘
+        blob = new Blob([data as string], {
+          type: format === "md" ? "text/markdown" : "text/plain",
+        });
+      }
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `mindtrace-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `mindtrace-export-${new Date().toISOString().slice(0, 10)}.${ext}`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -161,34 +164,6 @@ export default function SettingsPage() {
         </header>
 
         <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
-          {/* 外观（深色主题） */}
-          <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
-            <h3 className="text-sm font-medium text-[var(--foreground)] mb-3">
-              外观
-            </h3>
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  ["light", "浅色"],
-                  ["dark", "深色"],
-                  ["system", "跟随系统"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  onClick={() => setTheme(value)}
-                  className={`px-3 py-2.5 rounded-xl text-sm border transition-all ${
-                    mounted && theme === value
-                      ? "border-[var(--primary)] bg-[var(--primary)]/5 text-[var(--primary)] font-medium"
-                      : "border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--primary)]/30"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </section>
-
           {/* AI 语气 */}
           <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
             <h3 className="text-sm font-medium text-[var(--foreground)] mb-3">
