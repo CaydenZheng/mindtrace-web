@@ -7,8 +7,8 @@ GET  /api/auth/me
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
 from passlib.context import CryptContext
 
@@ -187,12 +187,96 @@ def _row_to_dict(obj) -> dict:
     return result
 
 
+def _build_markdown(data: dict) -> str:
+    """生成 Markdown 格式导出（人可读的日记归档）"""
+    lines = [
+        "# MindTrace 导出",
+        "",
+        f"> 导出时间：{data['exported_at']}",
+        f"> 用户：{data['user']['username']}",
+        "",
+    ]
+    records_by_id = {r["id"]: r for r in data["records"]}
+    guidances_by_record: dict = {}
+    for g in data["think_guidances"]:
+        guidances_by_record.setdefault(g["record_id"], []).append(g)
+    echos_by_record: dict = {}
+    for e in data["echos"]:
+        echos_by_record.setdefault(e["record_id"], []).append(e)
+
+    for r in data["records"]:
+        lines.append(f"## {r.get('record_date') or '未知日期'} · {r.get('title') or '无标题'}")
+        lines.append("")
+        lines.append(r.get("content") or "")
+        lines.append("")
+
+        for g in guidances_by_record.get(r["id"], []):
+            lines.append("### 思考引导")
+            for q in g.get("questions") or []:
+                lines.append(f"- {q.get('text', '')}")
+                if q.get("answer"):
+                    lines.append(f"  - 回答：{q['answer']}")
+                if q.get("follow_up"):
+                    lines.append(f"  - 追问：{q['follow_up']}")
+            lines.append("")
+
+        for e in echos_by_record.get(r["id"], []):
+            if e.get("echo_content"):
+                lines.append("### 回响")
+                lines.append(e["echo_content"])
+                lines.append("")
+
+    return "\n".join(lines)
+
+
+def _build_txt(data: dict) -> str:
+    """生成纯文本格式导出（通用兼容）"""
+    lines = [
+        "MindTrace 导出",
+        f"导出时间：{data['exported_at']}",
+        f"用户：{data['user']['username']}",
+        "=" * 40,
+        "",
+    ]
+    records_by_id = {r["id"]: r for r in data["records"]}
+    guidances_by_record: dict = {}
+    for g in data["think_guidances"]:
+        guidances_by_record.setdefault(g["record_id"], []).append(g)
+    echos_by_record: dict = {}
+    for e in data["echos"]:
+        echos_by_record.setdefault(e["record_id"], []).append(e)
+
+    for r in data["records"]:
+        lines.append(f"[{r.get('record_date') or '未知日期'}] {r.get('title') or '无标题'}")
+        lines.append("-" * 40)
+        lines.append(r.get("content") or "")
+        lines.append("")
+        for g in guidances_by_record.get(r["id"], []):
+            lines.append("[思考引导]")
+            for q in g.get("questions") or []:
+                lines.append(f"- {q.get('text', '')}")
+                if q.get("answer"):
+                    lines.append(f"  回答：{q['answer']}")
+                if q.get("follow_up"):
+                    lines.append(f"  追问：{q['follow_up']}")
+            lines.append("")
+        for e in echos_by_record.get(r["id"], []):
+            if e.get("echo_content"):
+                lines.append("[回响]")
+                lines.append(e["echo_content"])
+                lines.append("")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
 @router.get("/export")
 def export_data(
+    format: str = Query("json", pattern="^(json|md|txt)$", description="导出格式"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """导出当前用户的全部数据（记录/引导/回响），以 JSON 下载"""
+    """导出当前用户的全部数据（记录/引导/回响），支持 JSON / Markdown / TXT"""
     records = db.query(Record).filter(Record.user_id == current_user.id).all()
     guidances = db.query(ThinkGuidance).filter(ThinkGuidance.user_id == current_user.id).all()
     echos = db.query(Echo).filter(Echo.user_id == current_user.id).all()
@@ -210,10 +294,23 @@ def export_data(
         "think_guidances": [_row_to_dict(g) for g in guidances],
         "echos": [_row_to_dict(e) for e in echos],
     }
-    filename = f"mindtrace-export-{datetime.now(timezone.utc).strftime('%Y%m%d')}.json"
+    date_str = datetime.now(timezone.utc).strftime("%Y%m%d")
+
+    if format == "md":
+        return Response(
+            content=_build_markdown(data),
+            media_type="text/markdown",
+            headers={"Content-Disposition": f'attachment; filename="mindtrace-export-{date_str}.md"'},
+        )
+    if format == "txt":
+        return Response(
+            content=_build_txt(data),
+            media_type="text/plain",
+            headers={"Content-Disposition": f'attachment; filename="mindtrace-export-{date_str}.txt"'},
+        )
     return JSONResponse(
         content=data,
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": f'attachment; filename="mindtrace-export-{date_str}.json"'},
     )
 
 

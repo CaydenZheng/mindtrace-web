@@ -46,6 +46,39 @@ class TestExportData:
         assert body["think_guidances"][0]["questions"][0]["text"].startswith("那份平静")
 
 
+class TestExportFormats:
+    def test_export_markdown_and_txt(self, auth_client, create_record, db_session):
+        record_id, _ = create_record("加班到深夜，回家路上很安静。", title="深夜记录")
+        user = db_session.query(User).filter(User.username == "tester").first()
+        assert user is not None
+        db_session.add(ThinkGuidance(
+            id="tg-fmt-1", record_id=record_id, user_id=user.id,
+            questions=[{"text": "那份平静从哪里来？", "style": "explore", "answer": "来自深夜独处"}],
+            insight_summary=None, harness_score=1.0, status="answered",
+        ))
+        db_session.commit()
+
+        # Markdown
+        md = auth_client.get("/api/auth/export?format=md")
+        assert md.status_code == 200
+        assert md.headers.get("content-type", "").startswith("text/markdown")
+        assert "深夜记录" in md.text
+        assert "加班到深夜" in md.text
+        assert "那份平静从哪里来" in md.text
+        assert "来自深夜独处" in md.text
+
+        # TXT
+        txt = auth_client.get("/api/auth/export?format=txt")
+        assert txt.status_code == 200
+        assert txt.headers.get("content-type", "").startswith("text/plain")
+        assert "深夜记录" in txt.text
+        assert "加班到深夜" in txt.text
+
+        # 非法格式 → 422
+        bad = auth_client.get("/api/auth/export?format=xml")
+        assert bad.status_code == 422
+
+
 class TestDeleteAccount:
     def test_delete_requires_correct_password(self, auth_client):
         resp = auth_client.request("DELETE", "/api/auth/account", json={"password": "wrong-pass"})

@@ -82,9 +82,9 @@ export default function SettingsPage() {
     }
   };
 
-  const handleExport = async () => {
+  const handleExport = async (format: "json" | "md" | "txt") => {
     try {
-      const data = await authApi.export();
+      const data = await authApi.export(format);
       const blob = new Blob([JSON.stringify(data, null, 2)], {
         type: "application/json",
       });
@@ -330,14 +330,25 @@ export default function SettingsPage() {
               <LogOut className="w-4 h-4" />
               退出登录
             </button>
-            <button
-              onClick={handleExport}
-              className="mt-2 w-full py-2.5 rounded-xl border border-[var(--border)] text-[var(--muted-foreground)] text-sm
-                hover:border-[var(--primary)]/30 hover:text-[var(--foreground)] transition-all flex items-center justify-center gap-2"
-            >
-              <Download className="w-4 h-4" />
-              导出全部数据
-            </button>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {(
+                [
+                  ["json", "导出 JSON"],
+                  ["md", "导出 Markdown"],
+                  ["txt", "导出 TXT"],
+                ] as const
+              ).map(([fmt, label]) => (
+                <button
+                  key={fmt}
+                  onClick={() => handleExport(fmt)}
+                  className="py-2 rounded-xl border border-[var(--border)] text-[var(--muted-foreground)] text-xs
+                    hover:border-[var(--primary)]/30 hover:text-[var(--foreground)] transition-all flex items-center justify-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {label}
+                </button>
+              ))}
+            </div>
             <button
               onClick={handleDeleteAccount}
               className="mt-2 w-full py-2.5 rounded-xl border border-red-200 text-red-500 text-sm

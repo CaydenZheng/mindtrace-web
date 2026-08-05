@@ -145,7 +145,10 @@ export const authApi = {
   me: () => api.get<any>("/api/auth/me"),
   updateProfile: (data: { username?: string; nickname?: string }) =>
     api.put<any>("/api/auth/profile", data),
-  export: () => api.get<any>("/api/auth/export"),
+  export: (format: "json" | "md" | "txt" = "json") =>
+    api.get<any>(
+      `/api/auth/export${format === "json" ? "" : `?format=${format}`}`,
+    ),
   deleteAccount: (password: string) =>
     api.delete<any>("/api/auth/account", { password }),
 };
