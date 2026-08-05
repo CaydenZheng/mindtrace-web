@@ -55,6 +55,31 @@ class TestAuth:
         resp = client.post("/api/auth/login", json={"username": "bob", "password": "wrongpass"})
         assert resp.status_code == 401
 
+    def test_update_profile(self, auth_client, client):
+        """修改昵称/用户名：成功、唯一性冲突、格式校验"""
+        # 改昵称
+        r1 = auth_client.put("/api/auth/profile", json={"nickname": "新昵称"})
+        assert r1.status_code == 200
+        assert r1.json()["nickname"] == "新昵称"
+
+        # 改用户名（唯一）
+        r2 = auth_client.put("/api/auth/profile", json={"username": "newtester"})
+        assert r2.status_code == 200
+        assert r2.json()["username"] == "newtester"
+
+        # 新用户名可正常登录
+        login = client.post("/api/auth/login", json={"username": "newtester", "password": "secret123"})
+        assert login.status_code == 200
+
+        # 用户名冲突 → 409
+        client.post("/api/auth/register", json={"username": "otheruser", "password": "pass1234"})
+        conflict = auth_client.put("/api/auth/profile", json={"username": "otheruser"})
+        assert conflict.status_code == 409
+
+        # 格式校验 → 422
+        bad = auth_client.put("/api/auth/profile", json={"username": "ab"})
+        assert bad.status_code == 422
+
     def test_me_without_token_401(self, client):
         # HTTPBearer(auto_error) 缺 header 时返回 403（FastAPI 默认行为）
         assert client.get("/api/auth/me").status_code == 403

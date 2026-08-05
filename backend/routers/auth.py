@@ -19,7 +19,7 @@ from models.think_guidance import ThinkGuidance
 from models.echo import Echo
 from models.ai_evaluation import AIEvaluation
 from models.fault_snapshot import FaultSnapshot
-from schemas.auth import RegisterRequest, LoginRequest, TokenResponse, UserOut, PreferencesUpdate, DeleteAccountRequest
+from schemas.auth import RegisterRequest, LoginRequest, TokenResponse, UserOut, PreferencesUpdate, DeleteAccountRequest, UpdateProfileRequest
 from middleware.auth import create_jwt_token, get_current_user
 from middleware.rate_limit import rate_limit_auth
 from utils import fmt_datetime
@@ -142,6 +142,32 @@ def update_preferences(
         nickname=current_user.nickname,
         is_active=current_user.is_active,
         preferences=current_user.preferences,
+        created_at=fmt_datetime(current_user.created_at),
+    )
+
+
+@router.put("/profile", response_model=UserOut)
+def update_profile(
+    body: UpdateProfileRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """修改用户名/昵称（用户名需唯一）"""
+    if body.username is not None and body.username != current_user.username:
+        existing = db.query(User).filter(User.username == body.username).first()
+        if existing:
+            raise HTTPException(status_code=409, detail="用户名已被占用")
+        current_user.username = body.username
+    if body.nickname is not None:
+        current_user.nickname = body.nickname
+    db.commit()
+    db.refresh(current_user)
+    return UserOut(
+        id=current_user.id,
+        username=current_user.username,
+        nickname=current_user.nickname,
+        is_active=current_user.is_active,
+        preferences=current_user.preferences or {},
         created_at=fmt_datetime(current_user.created_at),
     )
 

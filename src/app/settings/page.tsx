@@ -15,6 +15,10 @@ export default function SettingsPage() {
   const [anonymize, setAnonymize] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [editingField, setEditingField] = useState<
+    "username" | "nickname" | null
+  >(null);
+  const [editValue, setEditValue] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -52,6 +56,30 @@ export default function SettingsPage() {
   const handleLogout = () => {
     clearToken();
     router.push("/login");
+  };
+
+  const startEditProfile = (field: "username" | "nickname") => {
+    setEditingField(field);
+    setEditValue(
+      field === "username" ? user?.username || "" : user?.nickname || "",
+    );
+  };
+
+  const saveProfile = async () => {
+    const value = editValue.trim();
+    if (!value) {
+      showError("内容不能为空");
+      return;
+    }
+    try {
+      const updated = await authApi.updateProfile(
+        editingField === "username" ? { username: value } : { nickname: value },
+      );
+      setUser(updated);
+      setEditingField(null);
+    } catch (err: any) {
+      showError(err?.data?.detail || "保存失败，请重试");
+    }
   };
 
   const handleExport = async () => {
@@ -209,17 +237,89 @@ export default function SettingsPage() {
               账户
             </h3>
             <div className="space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-[var(--muted-foreground)]">用户名</span>
-                <span className="text-[var(--foreground)]">
-                  {user?.username || "—"}
+              {/* 用户名（可编辑） */}
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[var(--muted-foreground)] shrink-0">
+                  用户名
                 </span>
+                {editingField === "username" ? (
+                  <div className="flex items-center gap-2 flex-1">
+                    <input
+                      autoFocus
+                      value={editValue}
+                      onChange={(e) => setEditValue(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && saveProfile()}
+                      className="flex-1 min-w-0 px-2 py-1 text-sm rounded-lg border border-[var(--border)] bg-[var(--input-background)] outline-none focus:border-[var(--primary)]/40"
+                    />
+                    <button
+                      onClick={saveProfile}
+                      className="text-xs px-2 py-1 rounded-md bg-[var(--primary)] text-white hover:opacity-90"
+                    >
+                      保存
+                    </button>
+                    <button
+                      onClick={() => setEditingField(null)}
+                      className="text-xs px-2 py-1 rounded-md text-[var(--muted-foreground)] hover:bg-[var(--secondary)]"
+                    >
+                      取消
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[var(--foreground)]">
+                      {user?.username || "—"}
+                    </span>
+                    <button
+                      onClick={() => startEditProfile("username")}
+                      className="text-xs text-[var(--muted-foreground)]/60 hover:text-[var(--primary)]"
+                      title="修改用户名"
+                    >
+                      ✎
+                    </button>
+                  </div>
+                )}
               </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--muted-foreground)]">昵称</span>
-                <span className="text-[var(--foreground)]">
-                  {user?.nickname || "—"}
+              {/* 昵称（可编辑） */}
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[var(--muted-foreground)] shrink-0">
+                  昵称
                 </span>
+                {editingField === "nickname" ? (
+                  <div className="flex items-center gap-2 flex-1">
+                    <input
+                      autoFocus
+                      value={editValue}
+                      onChange={(e) => setEditValue(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && saveProfile()}
+                      className="flex-1 min-w-0 px-2 py-1 text-sm rounded-lg border border-[var(--border)] bg-[var(--input-background)] outline-none focus:border-[var(--primary)]/40"
+                    />
+                    <button
+                      onClick={saveProfile}
+                      className="text-xs px-2 py-1 rounded-md bg-[var(--primary)] text-white hover:opacity-90"
+                    >
+                      保存
+                    </button>
+                    <button
+                      onClick={() => setEditingField(null)}
+                      className="text-xs px-2 py-1 rounded-md text-[var(--muted-foreground)] hover:bg-[var(--secondary)]"
+                    >
+                      取消
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[var(--foreground)]">
+                      {user?.nickname || "—"}
+                    </span>
+                    <button
+                      onClick={() => startEditProfile("nickname")}
+                      className="text-xs text-[var(--muted-foreground)]/60 hover:text-[var(--primary)]"
+                      title="修改昵称"
+                    >
+                      ✎
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
             <button

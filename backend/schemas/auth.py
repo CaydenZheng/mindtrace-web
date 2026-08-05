@@ -43,3 +43,8 @@ class PreferencesUpdate(BaseModel):
 
 class DeleteAccountRequest(BaseModel):
     password: str = Field(..., min_length=6, max_length=128, description="密码确认（防误删）")
+
+
+class UpdateProfileRequest(BaseModel):
+    username: Optional[str] = Field(None, min_length=3, max_length=50, description="新用户名（唯一）")
+    nickname: Optional[str] = Field(None, max_length=100, description="新昵称")

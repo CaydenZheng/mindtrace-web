@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Send, Calendar } from "lucide-react";
 import { AuthGuard } from "@/app/components/AuthGuard";
 import { recordsApi } from "@/lib/api-client";
-import { showError } from "@/lib/toast-utils";
+import { showError, showInfo } from "@/lib/toast-utils";
 import { handleEditorKeyDown } from "@/lib/text-editor";
+
+const DRAFT_KEY = "mindtrace-draft"; // 写日记草稿（localStorage）
 
 export default function WritePage() {
   const router = useRouter();
@@ -17,8 +19,37 @@ export default function WritePage() {
   const [showDatePicker, setShowDatePicker] = useState(false);
 
   useEffect(() => {
-    setRecordDate(new Date().toLocaleDateString("sv-SE")); // YYYY-MM-DD 本地时区
+    const today = new Date().toLocaleDateString("sv-SE"); // YYYY-MM-DD 本地时区
+    // 恢复上次未保存的草稿（优先于空内容）
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const draft = JSON.parse(raw);
+        if (draft?.content) {
+          setTitle(draft.title || "");
+          setContent(draft.content);
+          setRecordDate(draft.recordDate || today);
+          showInfo("已恢复上次未保存的草稿");
+          return;
+        }
+      }
+    } catch {}
+    setRecordDate(today);
   }, []);
+
+  // 草稿自动保存：输入停止 3 秒后写入 localStorage（防误关/崩溃丢文字）
+  useEffect(() => {
+    if (!content.trim()) return;
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(
+          DRAFT_KEY,
+          JSON.stringify({ title, content, recordDate, savedAt: Date.now() }),
+        );
+      } catch {}
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [content, title, recordDate]);
 
   const hasContent = content.trim().length > 0;
 
@@ -47,6 +78,9 @@ export default function WritePage() {
         recordDate,
       );
       // 带 auto=1 标记，详情页据此判断是否自动生成思考引导（取决于设置）
+      try {
+        localStorage.removeItem(DRAFT_KEY); // 已保存，清除草稿
+      } catch {}
       router.push(`/record/${record.id}?auto=1`);
     } catch (err) {
       showError("保存失败，请检查网络连接");
