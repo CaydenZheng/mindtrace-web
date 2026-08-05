@@ -20,6 +20,7 @@ from middleware.auth import get_current_user
 from utils import fmt_datetime
 from ai.client import call_ai_with_retry, TOKENS_ECHO, TOKENS_KEYWORDS
 from ai.context import get_record_context
+from ai.anonymize import anonymize_text, get_sensitive_words
 from ai.harness import (
     extract_json,
     is_json_truncated,
@@ -131,8 +132,9 @@ async def generate_echo(
     # 2. 提取当前记录的关键词（如果还没有）；AI 失败则规则提取兑底
     keywords = record.keywords or []
     extraction_failed = False
+    sensitive_words = get_sensitive_words(current_user)
     if not keywords:
-        keywords, extraction_failed = await _extract_and_save_keywords(record, db)
+        keywords, extraction_failed = await _extract_and_save_keywords(record, db, sensitive_words)
 
     # 3. 匹配历史记录（全量 + 多维打分 + top8 候选）
     # 注：传原始 User.memory（JSON），供画像主题命中使用；prompt 用格式化后的可读文本
@@ -157,10 +159,10 @@ async def generate_echo(
         return {"empty": True, "message": message, "scanned": scanned, "theme": theme}
 
     # 5. 格式化相关记录
-    related_text = _format_related_records(related_records)
+    related_text = _format_related_records(related_records, sensitive_words)
 
     # 6. 调用 AI 生成回响（使用更大 max_tokens 避免截断）
-    record_context = await get_record_context(record, db)
+    record_context = await get_record_context(record, db, sensitive_words)
     filled = fill_template("echo", {
         "currentRecord": record_context,
         "relatedRecords": related_text,
@@ -265,14 +267,15 @@ async def generate_echo(
 # 辅助函数
 # ============================================================
 
-async def _extract_and_save_keywords(record: Record, db: Session) -> tuple:
+async def _extract_and_save_keywords(record: Record, db: Session, sensitive_words=None) -> tuple:
     """提取记录关键词并保存。
 
     返回 (keywords, extraction_failed)：
     - AI 成功 → (关键词, False)
     - AI 失败 → 规则提取兑底 (关键词, True)；规则也失败 → ([], True)
+    AI 调用使用脱敏文本（敏感词不出站）；规则提取为本地处理，用原文避免污染存库关键词。
     """
-    filled = fill_template("extract_keywords", {"recordContent": record.content})
+    filled = fill_template("extract_keywords", {"recordContent": anonymize_text(record.content, sensitive_words)})
     if filled:
         raw, _ = await call_ai_with_retry(list(filled.messages), max_tokens=TOKENS_KEYWORDS, json_object=True, disable_thinking=True)
         if raw:
@@ -371,7 +374,7 @@ def _match_related_records(
     return [r for r, _ in scored[:limit]]
 
 
-def _format_related_records(records: List[Record]) -> str:
+def _format_related_records(records: List[Record], sensitive_words=None) -> str:
     """格式化历史记录为 AI 输入（含精确时间，按时间正序）"""
     # 按 record_date 正序排列（最早在前），方便 LLM 理解时间演变
     sorted_records = sorted(records, key=lambda r: r.record_date or "")
@@ -382,7 +385,7 @@ def _format_related_records(records: List[Record]) -> str:
         if r.created_at:
             time_str = r.created_at.strftime("%H:%M")
         full_time = f"{date_str} {time_str}" if time_str else date_str
-        lines.append(f"[{i+1}] {full_time}\n{r.content[:200]}")
+        lines.append(f"[{i+1}] {full_time}\n{anonymize_text(r.content, sensitive_words)[:200]}")
     return "\n\n---\n\n".join(lines)
 
 

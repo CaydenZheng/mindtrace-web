@@ -20,6 +20,7 @@ from models.echo import Echo
 from models.ai_evaluation import AIEvaluation
 from models.fault_snapshot import FaultSnapshot
 from schemas.auth import RegisterRequest, LoginRequest, TokenResponse, UserOut, PreferencesUpdate, DeleteAccountRequest, UpdateProfileRequest
+from ai.anonymize import normalize_words
 from middleware.auth import create_jwt_token, get_current_user
 from middleware.rate_limit import rate_limit_auth
 from utils import fmt_datetime
@@ -133,6 +134,8 @@ def update_preferences(
         prefs["auto_guidance"] = body.auto_guidance
     if body.anonymize is not None:
         prefs["anonymize"] = body.anonymize
+    if body.sensitive_words is not None:
+        prefs["sensitive_words"] = normalize_words(body.sensitive_words)
     current_user.preferences = prefs
     db.commit()
     db.refresh(current_user)

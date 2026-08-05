@@ -15,6 +15,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from ai.client import call_ai_with_retry, TOKENS_CONDENSE
 from ai.harness import extract_json, is_json_truncated, _try_repair_truncated_json
+from ai.anonymize import anonymize_text
 from ai.prompts.registry import fill_template
 
 # 超过该长度的记录触发概述
@@ -47,9 +48,13 @@ def _format_summary_for_prompt(summary: dict) -> str:
     return "\n".join(parts)
 
 
-async def get_record_context(record, db: Session) -> str:
-    """返回记录上下文（原文或概述+结尾），供各 AI 功能作为 <record> 输入。"""
-    content = record.content or ""
+async def get_record_context(record, db: Session, sensitive_words: Optional[list] = None) -> str:
+    """返回记录上下文（原文或概述+结尾），供各 AI 功能作为 <record> 输入。
+
+    sensitive_words 非空时先对内容做内存内脱敏（不落库、不污染 ai_summary 缓存语义），
+    确保任何出站路径（含长记录概述调用）都不含敏感词。
+    """
+    content = anonymize_text(record.content or "", sensitive_words)
     if not content:
         return ""
 

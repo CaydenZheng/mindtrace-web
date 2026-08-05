@@ -20,6 +20,7 @@ from models.record import Record
 from middleware.auth import get_current_user
 from ai.client import call_ai_with_retry, TOKENS_PROFILE
 from ai.harness import extract_json, is_json_truncated, _try_repair_truncated_json
+from ai.anonymize import anonymize_text, get_sensitive_words
 from ai.prompts.registry import fill_template
 from ai.tones import get_tone_instruction
 
@@ -139,9 +140,10 @@ async def _refresh_profile_logic(db: Session, user: User) -> tuple:
             detail=f"记录不足（当前 {len(records)} 条，至少需要 3 条）",
         )
 
-    # 格式化记录（含精确到分钟的时间）
+    # 格式化记录（含精确到分钟的时间）；出站前脱敏（敏感词不出站）
+    sensitive_words = get_sensitive_words(user)
     recent_text = "\n\n---\n\n".join(
-        f"[{r.record_date or '未知日期'} {r.created_at.strftime('%H:%M') if r.created_at else ''}]\n{r.content[:300]}"
+        f"[{r.record_date or '未知日期'} {r.created_at.strftime('%H:%M') if r.created_at else ''}]\n{anonymize_text(r.content, sensitive_words)[:300]}"
         for r in records
     )
 

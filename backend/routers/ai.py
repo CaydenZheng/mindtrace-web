@@ -20,6 +20,7 @@ from middleware.auth import get_current_user
 from utils import fmt_datetime
 from ai.client import call_ai_with_retry, TOKENS_GENERATE, TOKENS_FOLLOW_UP, TOKENS_SUMMARIZE
 from ai.context import get_record_context
+from ai.anonymize import anonymize_text, get_sensitive_words
 from ai.harness import (
     extract_json,
     evaluate_generate_question,
@@ -74,6 +75,7 @@ async def generate_questions(
         raise HTTPException(status_code=404, detail="记录不存在")
 
     user_profile = _format_user_profile_for_prompt(current_user.memory)
+    sensitive_words = get_sensitive_words(current_user)
 
     # 获取近期记录作为上下文（按时间正序，最早在前）
     recent_records = (
@@ -86,7 +88,7 @@ async def generate_questions(
     recent_context = ""
     if recent_records:
         recent_context = "\n\n---\n\n".join(
-            f"[{r.record_date or '未知日期'} {r.created_at.strftime('%H:%M') if r.created_at else ''}] {r.content[:200]}" for r in recent_records
+            f"[{r.record_date or '未知日期'} {r.created_at.strftime('%H:%M') if r.created_at else ''}] {anonymize_text(r.content, sensitive_words)[:200]}" for r in recent_records
         )
 
     # 适配 Hook 管线：设置 content 元数据供 ContentLengthHook 使用
@@ -97,7 +99,7 @@ async def generate_questions(
         raise HTTPException(status_code=429, detail=ctx.abort_reason)
 
     start_time = time.time()
-    record_context = await get_record_context(record, db)
+    record_context = await get_record_context(record, db, sensitive_words)
     filled = fill_template("generate_question", {
         "recordContent": record_context,
         "userProfile": user_profile,
@@ -223,6 +225,7 @@ async def analyze_answer_v3(
         raise HTTPException(status_code=404, detail="关联记录不存在")
 
     questions = guidance.questions or []
+    sensitive_words = get_sensitive_words(current_user)
     # 已答问题列表（按题序）
     all_qa = []
     last_answered_idx = -1
@@ -230,7 +233,7 @@ async def analyze_answer_v3(
     target_answered = None
     for i, q in enumerate(questions):
         if q.get("answer"):
-            all_qa.append(f"Q: {q['text']}\nA: {q['answer']}")
+            all_qa.append(f"Q: {q['text']}\nA: {anonymize_text(q['answer'], sensitive_words)}")
             last_answered_idx = i
             # follow_up：优先选还没有 follow_up 的问题
             if not q.get("follow_up") and target_idx == -1:
@@ -271,7 +274,7 @@ async def analyze_answer_v3(
         )
         if related_records:
             related_context = "\n\n---\n\n".join(
-                f"[{r.record_date or '未知日期'} {r.created_at.strftime('%H:%M') if r.created_at else ''}] {r.content[:200]}" for r in related_records
+                f"[{r.record_date or '未知日期'} {r.created_at.strftime('%H:%M') if r.created_at else ''}] {anonymize_text(r.content, sensitive_words)[:200]}" for r in related_records
             )
 
     # Hook 前置检查：analyze 端点补齐限流与内容长度保护
@@ -283,7 +286,7 @@ async def analyze_answer_v3(
 
     start_time = time.time()
     user_profile = _format_user_profile_for_prompt(current_user.memory)
-    record_context = await get_record_context(record, db)
+    record_context = await get_record_context(record, db, sensitive_words)
     filled = fill_template("analyze_answer", {
         "recordContent": record_context,
         "question": question_text,

@@ -1,7 +1,7 @@
 """
 schemas/auth.py — 认证相关 Pydantic schema
 """
-from typing import Optional
+from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -39,6 +39,7 @@ class PreferencesUpdate(BaseModel):
     ai_tone: Optional[str] = Field(None, description="AI 语气: gentle | inspiring | professional | concise")
     auto_guidance: Optional[bool] = Field(None, description="自动生成思考引导")
     anonymize: Optional[bool] = Field(None, description="发送前脱敏")
+    sensitive_words: Optional[List[str]] = Field(None, description="自定义敏感词列表（发送前脱敏用）")
 
 
 class DeleteAccountRequest(BaseModel):
