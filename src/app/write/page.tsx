@@ -129,7 +129,7 @@ export default function WritePage() {
                   {formatDateLabel(recordDate)}
                 </button>
                 {showDatePicker && (
-                  <div className="absolute top-8 left-0 bg-white rounded-xl shadow-lg border border-[var(--border)] p-2 z-20">
+                  <div className="absolute top-8 left-0 bg-white dark:bg-[var(--card)] rounded-xl shadow-lg border border-[var(--border)] p-2 z-20">
                     <input
                       type="date"
                       value={recordDate}

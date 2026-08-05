@@ -523,7 +523,7 @@ export default function RecordDetailPage() {
                 <div className="space-y-4">
                   {guidance.questions.map((q, i) => (
                     <div key={i} className="space-y-3">
-                      <div className="bg-white/60 rounded-[10px] p-5 border border-[var(--border)] space-y-3">
+                      <div className="bg-white/60 dark:bg-[var(--card)]/60 rounded-[10px] p-5 border border-[var(--border)] space-y-3">
                         <p className="text-[var(--foreground)] font-medium leading-relaxed">
                           {i === 0 ? "💡 " : "↳ "}
                           {q.text}
@@ -732,8 +732,8 @@ export default function RecordDetailPage() {
               {neighbors.prev ? (
                 <button
                   onClick={() => router.push(`/record/${neighbors.prev!.id}`)}
-                  className="flex-1 text-left px-4 py-3 rounded-xl border border-[var(--border)] bg-white/50
-                    hover:border-[var(--primary)]/30 hover:bg-white transition-all group"
+                  className="flex-1 text-left px-4 py-3 rounded-xl border border-[var(--border)] bg-white/50 dark:bg-[var(--card)]/50
+                    hover:border-[var(--primary)]/30 hover:bg-white dark:bg-[var(--card)] dark:hover:bg-[var(--card)] transition-all group"
                 >
                   <p className="text-[11px] text-[var(--muted-foreground)]/50 mb-0.5">
                     ← 上一篇
@@ -748,8 +748,8 @@ export default function RecordDetailPage() {
               {neighbors.next ? (
                 <button
                   onClick={() => router.push(`/record/${neighbors.next!.id}`)}
-                  className="flex-1 text-right px-4 py-3 rounded-xl border border-[var(--border)] bg-white/50
-                    hover:border-[var(--primary)]/30 hover:bg-white transition-all group"
+                  className="flex-1 text-right px-4 py-3 rounded-xl border border-[var(--border)] bg-white/50 dark:bg-[var(--card)]/50
+                    hover:border-[var(--primary)]/30 hover:bg-white dark:bg-[var(--card)] dark:hover:bg-[var(--card)] transition-all group"
                 >
                   <p className="text-[11px] text-[var(--muted-foreground)]/50 mb-0.5">
                     下一篇 →

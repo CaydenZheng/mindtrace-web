@@ -129,7 +129,7 @@ export default function SearchPage() {
                 <button
                   key={r.id}
                   onClick={() => router.push(`/record/${r.id}`)}
-                  className="w-full text-left bg-white/60 rounded-xl p-4 border border-[var(--border)]
+                  className="w-full text-left bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-4 border border-[var(--border)]
                     hover:border-[var(--primary)]/30 transition-all group"
                 >
                   <p className="text-sm text-[var(--foreground)] leading-relaxed line-clamp-3">

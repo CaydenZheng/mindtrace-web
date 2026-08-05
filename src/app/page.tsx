@@ -232,7 +232,7 @@ export default function HomePage() {
             <button
               onClick={() => router.push("/write")}
               className="mt-5 w-full flex items-center gap-3 px-4 py-3.5 rounded-xl
-                bg-white border border-[var(--border)]
+                bg-white dark:bg-[var(--card)] border border-[var(--border)]
                 hover:border-[var(--primary)]/30 hover:shadow-sm
                 transition-all duration-200 group"
             >
@@ -267,7 +267,7 @@ export default function HomePage() {
             </button>
 
             {showCalendar && (
-              <div className="absolute top-8 left-0 bg-white rounded-xl shadow-lg border border-[var(--border)] p-3 z-20 min-w-[240px]">
+              <div className="absolute top-8 left-0 bg-white dark:bg-[var(--card)] rounded-xl shadow-lg border border-[var(--border)] p-3 z-20 min-w-[240px]">
                 <div className="flex items-center justify-between mb-2">
                   <button
                     onClick={prevMonth}
@@ -366,8 +366,8 @@ export default function HomePage() {
                   <button
                     key={r.id}
                     onClick={() => router.push(`/record/${r.id}`)}
-                    className="w-full text-left bg-white/80 rounded-xl p-4
-                      hover:bg-white hover:shadow-sm transition-all duration-200"
+                    className="w-full text-left bg-white/80 dark:bg-[var(--card)]/80 rounded-xl p-4
+                      hover:bg-white dark:bg-[var(--card)] dark:hover:bg-[var(--card)] hover:shadow-sm transition-all duration-200"
                   >
                     <p className="text-[14px] text-[var(--foreground)]/80 line-clamp-3 leading-relaxed">
                       {r.title || r.content}
@@ -398,7 +398,7 @@ export default function HomePage() {
                 {[1, 2, 3].map((i) => (
                   <div key={i} className="space-y-1">
                     <div className="h-3 bg-[var(--secondary)] rounded w-16 mb-2" />
-                    <div className="bg-white rounded-xl p-4 animate-pulse">
+                    <div className="bg-white dark:bg-[var(--card)] rounded-xl p-4 animate-pulse">
                       <div className="h-4 bg-[var(--secondary)] rounded w-3/4 mb-2" />
                       <div className="h-3 bg-[var(--secondary)] rounded w-1/4" />
                     </div>
@@ -418,7 +418,7 @@ export default function HomePage() {
                 </p>
                 <div
                   className="mt-8 mx-auto max-w-sm rounded-xl border-2 border-dashed border-[var(--border)]
-                  bg-white/30 p-5 text-left"
+                  bg-white/30 dark:bg-[var(--card)]/30 p-5 text-left"
                 >
                   <p className="text-[13px] text-[var(--muted-foreground)]/55 font-medium mb-2">
                     示例：一次思考的旅程
@@ -472,7 +472,7 @@ export default function HomePage() {
                             <button
                               key={r.id}
                               onClick={() => router.push(`/record/${r.id}`)}
-                              className="w-full text-left bg-white rounded-xl px-5 py-4
+                              className="w-full text-left bg-white dark:bg-[var(--card)] rounded-xl px-5 py-4
                               shadow-[0_1px_2px_rgba(0,0,0,0.03)]
                               hover:shadow-[0_2px_8px_rgba(0,0,0,0.06)]
                               hover:-translate-y-0.5

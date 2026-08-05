@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, LogOut, Download, Trash2 } from "lucide-react";
+import { useTheme } from "next-themes";
 import { AuthGuard } from "@/app/components/AuthGuard";
 import { authApi, preferencesApi, clearToken } from "@/lib/api-client";
 import { showError } from "@/lib/toast-utils";
@@ -19,6 +20,11 @@ export default function SettingsPage() {
     "username" | "nickname" | null
   >(null);
   const [editValue, setEditValue] = useState("");
+
+  // 深色主题（hydration 安全：mounted 前不渲染激活态）
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     (async () => {
@@ -155,8 +161,36 @@ export default function SettingsPage() {
         </header>
 
         <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
+          {/* 外观（深色主题） */}
+          <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
+            <h3 className="text-sm font-medium text-[var(--foreground)] mb-3">
+              外观
+            </h3>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  ["light", "浅色"],
+                  ["dark", "深色"],
+                  ["system", "跟随系统"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  onClick={() => setTheme(value)}
+                  className={`px-3 py-2.5 rounded-xl text-sm border transition-all ${
+                    mounted && theme === value
+                      ? "border-[var(--primary)] bg-[var(--primary)]/5 text-[var(--primary)] font-medium"
+                      : "border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--primary)]/30"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </section>
+
           {/* AI 语气 */}
-          <section className="bg-white/60 rounded-xl p-5 border border-[var(--border)]">
+          <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
             <h3 className="text-sm font-medium text-[var(--foreground)] mb-3">
               AI 语气风格
             </h3>
@@ -181,7 +215,7 @@ export default function SettingsPage() {
           </section>
 
           {/* 自动引导 */}
-          <section className="bg-white/60 rounded-xl p-5 border border-[var(--border)]">
+          <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-medium text-[var(--foreground)]">
@@ -198,11 +232,13 @@ export default function SettingsPage() {
                   handleSave("auto_guidance", next);
                 }}
                 className={`relative w-11 h-6 rounded-full transition-colors ${
-                  autoGuidance ? "bg-[var(--primary)]" : "bg-gray-300"
+                  autoGuidance
+                    ? "bg-[var(--primary)]"
+                    : "bg-gray-300 dark:bg-[var(--switch-background)]"
                 }`}
               >
                 <span
-                  className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                  className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-[var(--card)] rounded-full shadow transition-transform ${
                     autoGuidance ? "translate-x-5" : ""
                   }`}
                 />
@@ -211,7 +247,7 @@ export default function SettingsPage() {
           </section>
 
           {/* 脱敏选项（占位：功能开发中） */}
-          <section className="bg-white/60 rounded-xl p-5 border border-[var(--border)] opacity-60">
+          <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)] opacity-60">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-medium text-[var(--foreground)]">
@@ -223,16 +259,16 @@ export default function SettingsPage() {
               </div>
               <button
                 disabled
-                className="relative w-11 h-6 rounded-full bg-gray-300 cursor-not-allowed"
+                className="relative w-11 h-6 rounded-full bg-gray-300 dark:bg-[var(--switch-background)] cursor-not-allowed"
                 title="功能开发中"
               >
-                <span className="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow" />
+                <span className="absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-[var(--card)] rounded-full shadow" />
               </button>
             </div>
           </section>
 
           {/* 账户 */}
-          <section className="bg-white/60 rounded-xl p-5 border border-[var(--border)]">
+          <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
             <h3 className="text-sm font-medium text-[var(--foreground)] mb-3">
               账户
             </h3>
