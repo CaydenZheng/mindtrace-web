@@ -2,6 +2,8 @@
 
 > 你写下思考，AI 做你的镜子。
 
+> ⚠️ 项目定位：**Web 应用框架**——前端 + 后端需持续运行服务，非单机/移动应用；如需桌面离线单机（Tauri 封装）或手机 APK（WebView/TWA 壳），需自行二次封装。
+
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
   <a href="https://github.com/CaydenZheng/mindtrace-web/actions"><img src="https://img.shields.io/github/actions/workflow/status/CaydenZheng/mindtrace-web/ci.yml" alt="CI"></a>
@@ -9,7 +11,7 @@
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs Welcome"></a>
 </p>
 
-MindTrace 是一款**本地优先、全开源**的 AI 随记与自我洞察工具，为有深度思考习惯的人而做。
+MindTrace 是一款**本地优先、全开源**的 AI 随记与自我洞察工具，为**有深度思考习惯的用户**而设计。
 
 针对主流日记产品商业化泛滥、隐私不可控的痛点，我们回归记录的本质：为深度思考提供倾泻出口，用 AI 反射你的内心。AI 在这里不是导师、不是聊伴，也不是心理医生——它是一面会提问的镜子，只帮你向更深处探索自己。
 
@@ -133,8 +135,6 @@ anonymize.py（出站脱敏：用户自填敏感词替换为「已脱敏」，�
 ```
 
 ## 🚀 快速开始（Docker 部署，无需安装 node/python）
-
-> 本项目定位为 **Web 应用框架**（前端 + 后端需持续运行服务，非单机/移动应用）；如需桌面离线单机（Tauri 封装）或手机 APK（WebView/TWA 壳），需在此框架上自行二次封装。
 
 > 唯一需要提前准备的：一个 **AI API 密钥**（推荐 [DeepSeek 开放平台](https://platform.deepseek.com)，OpenAI 兼容服务均可）。
 
