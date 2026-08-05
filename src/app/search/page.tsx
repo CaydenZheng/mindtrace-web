@@ -13,6 +13,31 @@ interface Record {
   created_at: string;
 }
 
+/** 关键词高亮：按查询词切分，命中部分 <mark> */
+function Highlight({ text, query }: { text: string; query: string }) {
+  const q = query.trim();
+  if (!q) return <>{text}</>;
+  const parts = text.split(
+    new RegExp("(" + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "gi"),
+  );
+  return (
+    <>
+      {parts.map((part, i) =>
+        part.toLowerCase() === q.toLowerCase() ? (
+          <mark
+            key={i}
+            className="bg-amber-100 text-inherit rounded-[2px] px-0.5"
+          >
+            {part}
+          </mark>
+        ) : (
+          <span key={i}>{part}</span>
+        ),
+      )}
+    </>
+  );
+}
+
 export default function SearchPage() {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -97,6 +122,9 @@ export default function SearchPage() {
             </div>
           ) : (
             <div className="space-y-3">
+              <p className="text-xs text-[var(--muted-foreground)]/60">
+                共 {results.length} 条结果
+              </p>
               {results.map((r) => (
                 <button
                   key={r.id}
@@ -105,7 +133,7 @@ export default function SearchPage() {
                     hover:border-[var(--primary)]/30 transition-all group"
                 >
                   <p className="text-sm text-[var(--foreground)] leading-relaxed line-clamp-3">
-                    {r.content}
+                    <Highlight text={r.content} query={query} />
                   </p>
                   <p className="text-xs text-[var(--muted-foreground)] mt-2">
                     {new Date(r.created_at).toLocaleDateString("zh-CN")}
