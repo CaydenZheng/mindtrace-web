@@ -6,7 +6,7 @@ import { ArrowLeft, Send, Calendar } from "lucide-react";
 import { AuthGuard } from "@/app/components/AuthGuard";
 import { recordsApi } from "@/lib/api-client";
 import { showError } from "@/lib/toast-utils";
-import { handleEditorKeyDown } from "@/lib/text-editor";
+import { handleEditorKeyDown, trimBlankLines } from "@/lib/text-editor";
 import {
   getDraftKey,
   loadDraft,
@@ -89,7 +89,7 @@ export default function WritePage() {
     setSaving(true);
     try {
       const record = await recordsApi.create(
-        content.trim(),
+        trimBlankLines(content), // 只清理首尾空白行，保留首行缩进（trim() 会误删）
         title.trim() || undefined,
         recordDate,
       );

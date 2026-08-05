@@ -10,6 +10,17 @@ export interface EditResult {
 
 export const INDENT = "  "; // 2 空格缩进
 
+/**
+ * 保存前清理：去掉首尾的空白行，但保留首行行首缩进。
+ * 注意：不能用 content.trim()——它会连首行缩进一起删掉（历史 bug：
+ * 日记第一次保存时首行缩进丢失）。这里只清理"整行为空白"的行。
+ */
+export function trimBlankLines(value: string): string {
+  return value
+    .replace(/^(?:[ \t]*\r?\n)+/, "") // 开头：连续空白行整行移除
+    .replace(/(?:\r?\n[ \t]*)+$/, ""); // 结尾：连续空白行整行移除
+}
+
 function lineStartOf(value: string, pos: number): number {
   return value.lastIndexOf("\n", pos - 1) + 1;
 }

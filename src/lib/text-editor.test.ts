@@ -5,8 +5,43 @@ import {
   applyTab,
   applyShiftTab,
   applyEnterWithIndent,
+  trimBlankLines,
   INDENT,
 } from "./text-editor";
+
+describe("trimBlankLines（保存前清理）", () => {
+  it("首行有缩进：保留缩进不被删除", () => {
+    expect(trimBlankLines(`${INDENT}第一行内容\n第二行`)).toBe(
+      `${INDENT}第一行内容\n第二行`,
+    );
+  });
+
+  it("开头空白行：移除，首行缩进保留", () => {
+    expect(trimBlankLines(`\n\n  \n${INDENT}第一行内容`)).toBe(
+      `${INDENT}第一行内容`,
+    );
+  });
+
+  it("结尾空白行：移除", () => {
+    expect(trimBlankLines(`第一行内容\n\n  \n`)).toBe("第一行内容");
+  });
+
+  it("首尾均有空白行：全部移除", () => {
+    expect(trimBlankLines(`\n\n第一行\n第二行\n\n`)).toBe("第一行\n第二行");
+  });
+
+  it("文本行行尾空格：不受影响（不是空白行）", () => {
+    expect(trimBlankLines("第一行  ")).toBe("第一行  ");
+  });
+
+  it("全空白内容：清理为空", () => {
+    expect(trimBlankLines("  \n  \n")).toBe("");
+  });
+
+  it("CRLF 换行同样处理", () => {
+    expect(trimBlankLines("\r\n\r\n第一行\r\n\r\n")).toBe("第一行");
+  });
+});
 
 describe("applyTab（Tab 缩进）", () => {
   it("无选中：光标处插入缩进，光标后移", () => {
