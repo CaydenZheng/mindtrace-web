@@ -248,6 +248,7 @@ export const preferencesApi = {
     auto_guidance?: boolean;
     anonymize?: boolean;
     sensitive_words?: string[];
+    max_tokens?: Record<string, number>;
   }) => api.put<any>("/api/auth/preferences", data),
 };
 
@@ -257,6 +258,11 @@ export const profileApi = {
   update: (data: { trait_description?: string; mental_model?: any }) =>
     api.put<any>("/api/profile", data),
   refresh: () => api.post<any>("/api/profile/refresh"),
+};
+
+// AI 参数（设置页 max_tokens 调配器）
+export const aiApi = {
+  getParams: () => api.get<any>("/api/ai/params"),
 };
 
 export { ApiError };

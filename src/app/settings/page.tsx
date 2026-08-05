@@ -4,8 +4,17 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, LogOut, Download, Trash2 } from "lucide-react";
 import { AuthGuard } from "@/app/components/AuthGuard";
-import { authApi, preferencesApi, clearToken } from "@/lib/api-client";
-import { showError } from "@/lib/toast-utils";
+import { authApi, preferencesApi, aiApi, clearToken } from "@/lib/api-client";
+import { showError, showInfo } from "@/lib/toast-utils";
+import {
+  TOKEN_KEYS,
+  TOKEN_LABELS,
+  TOKEN_MIN,
+  TOKEN_MAX,
+  TOKEN_STEP,
+  diffTokens,
+  type TokenKey,
+} from "@/lib/ai-params";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -22,16 +31,39 @@ export default function SettingsPage() {
   >(null);
   const [editValue, setEditValue] = useState("");
 
+  // AI 参数（max_tokens 调配）：默认定档 / 草稿值 / 已保存态
+  const [tokenDefaults, setTokenDefaults] = useState<Record<string, number>>(
+    {},
+  );
+  const [tokenDrafts, setTokenDrafts] = useState<Record<string, number>>({});
+  const [tokensSaved, setTokensSaved] = useState<Record<string, number>>({});
+  const [tokenSaving, setTokenSaving] = useState(false);
+
   useEffect(() => {
     (async () => {
       try {
-        const u = await authApi.me();
+        const [u, params] = await Promise.all([
+          authApi.me(),
+          aiApi.getParams().catch(() => null), // 参数端点失败不阻塞设置加载
+        ]);
         setUser(u);
         const prefs = u.preferences || {};
         setAiTone(prefs.ai_tone || "gentle");
         setAutoGuidance(prefs.auto_guidance === true); // Q10a：默认关闭
         setAnonymize(prefs.anonymize || false);
         setSensitiveWords(prefs.sensitive_words || []);
+        if (params) {
+          const defaults = params.defaults || {};
+          const overrides = params.overrides || {};
+          setTokenDefaults(defaults);
+          // 草稿初始 = 覆盖值，缺省用默认定档（即"当前生效值"）
+          const init: Record<string, number> = {};
+          for (const key of TOKEN_KEYS) {
+            init[key] = overrides[key] ?? defaults[key] ?? TOKEN_MIN;
+          }
+          setTokenDrafts(init);
+          setTokensSaved({ ...init });
+        }
       } catch (err) {
         console.error("加载设置失败:", err);
         showError("加载设置失败");
@@ -59,6 +91,31 @@ export default function SettingsPage() {
   const handleLogout = () => {
     clearToken();
     router.push("/login");
+  };
+
+  // AI 参数：恢复默认定档（不自动保存，需再点保存）
+  const resetTokenParams = () => {
+    const next: Record<string, number> = {};
+    for (const key of TOKEN_KEYS) {
+      next[key] = tokenDefaults[key] ?? TOKEN_MIN;
+    }
+    setTokenDrafts(next);
+  };
+
+  // AI 参数：保存差异项（与默认定档相同的项不入库，保持存储干净）
+  const saveTokenParams = async () => {
+    setTokenSaving(true);
+    try {
+      const diff = diffTokens(tokenDrafts, tokenDefaults);
+      await preferencesApi.update({ max_tokens: diff });
+      setTokensSaved({ ...tokenDrafts });
+      showInfo("AI 参数已保存");
+    } catch (err) {
+      console.error("保存 AI 参数失败:", err);
+      showError("保存失败，请重试");
+    } finally {
+      setTokenSaving(false);
+    }
   };
 
   const addSensitiveWord = async () => {
@@ -330,6 +387,75 @@ export default function SettingsPage() {
               </div>
             )}
           </section>
+
+          {/* AI 参数（max_tokens 调配） */}
+          {Object.keys(tokenDefaults).length > 0 && (
+            <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
+              <div className="flex items-center justify-between mb-1">
+                <h3 className="text-sm font-medium text-[var(--foreground)]">
+                  AI 参数
+                </h3>
+                <button
+                  onClick={resetTokenParams}
+                  className="text-xs text-[var(--muted-foreground)] hover:text-[var(--primary)] transition-colors"
+                >
+                  恢复默认
+                </button>
+              </div>
+              <p className="text-xs text-[var(--muted-foreground)] mb-4 leading-relaxed">
+                调节 AI
+                思考深度与响应时间，不改变输出篇幅（各功能有字数上限）；调低可能导致输出截断
+              </p>
+              <div className="space-y-3">
+                {TOKEN_KEYS.map((key: TokenKey) => {
+                  const value = tokenDrafts[key] ?? TOKEN_MIN;
+                  const defaultVal = tokenDefaults[key];
+                  const dirty = value !== tokensSaved[key];
+                  return (
+                    <div key={key} className="flex items-center gap-3">
+                      <span className="w-24 shrink-0 text-sm text-[var(--foreground)]">
+                        {TOKEN_LABELS[key]}
+                      </span>
+                      <input
+                        type="range"
+                        min={TOKEN_MIN}
+                        max={TOKEN_MAX}
+                        step={TOKEN_STEP}
+                        value={value}
+                        onChange={(e) =>
+                          setTokenDrafts((prev) => ({
+                            ...prev,
+                            [key]: Number(e.target.value),
+                          }))
+                        }
+                        className="flex-1 accent-[var(--primary)]"
+                      />
+                      <span className="w-14 shrink-0 text-right text-xs text-[var(--foreground)] tabular-nums">
+                        {value}
+                      </span>
+                      <span
+                        className={`w-20 shrink-0 text-xs ${
+                          dirty
+                            ? "text-amber-600 dark:text-amber-400"
+                            : "text-[var(--muted-foreground)]/60"
+                        }`}
+                        title="默认定档"
+                      >
+                        {dirty ? `默认 ${defaultVal}` : "默认"}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              <button
+                onClick={saveTokenParams}
+                disabled={tokenSaving}
+                className="mt-4 w-full py-2.5 rounded-xl bg-[var(--primary)] text-white text-sm hover:opacity-90 transition-all disabled:opacity-40"
+              >
+                {tokenSaving ? "保存中..." : "保存 AI 参数"}
+              </button>
+            </section>
+          )}
 
           {/* 账户 */}
           <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
