@@ -176,6 +176,31 @@ class TestRecords:
         resp = client.get(f"/api/records/{record_id}", headers={"Authorization": f"Bearer {token}"})
         assert resp.status_code == 404
 
+    def test_neighbors_prev_next(self, auth_client, create_record):
+        """相邻记录：时间倒序下 prev=更旧、next=更新；边界为 None"""
+        ids = []
+        for i in range(3):
+            rid, _ = create_record(f"邻居记录第{i+1}条，内容足够长。", record_date=f"2026-07-0{i+1}")
+            ids.append(rid)
+
+        # 时间倒序：ids[2](07-03) 最新 → ids[1](07-02) → ids[0](07-01) 最旧
+        # 中间记录（ids[1]）：prev=更旧(ids[0])、next=更新(ids[2])
+        mid = auth_client.get(f"/api/records/{ids[1]}/neighbors")
+        assert mid.status_code == 200
+        body = mid.json()
+        assert body["prev"]["id"] == ids[0]
+        assert body["next"]["id"] == ids[2]
+
+        # 最新记录（ids[2]）：next 为 None
+        newest = auth_client.get(f"/api/records/{ids[2]}/neighbors")
+        assert newest.json()["prev"]["id"] == ids[1]
+        assert newest.json()["next"] is None
+
+        # 最旧记录（ids[0]）：prev 为 None
+        oldest = auth_client.get(f"/api/records/{ids[0]}/neighbors")
+        assert oldest.json()["prev"] is None
+        assert oldest.json()["next"]["id"] == ids[1]
+
     def test_pagination_limit_offset(self, auth_client, create_record):
         """分页：limit/offset 生效且返回 X-Total-Count；不传 limit 保持全量（兼容）"""
         for i in range(5):

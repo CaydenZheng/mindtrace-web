@@ -112,6 +112,12 @@ export default function RecordDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  // 相邻记录导航
+  const [neighbors, setNeighbors] = useState<{
+    prev: { id: string; title: string } | null;
+    next: { id: string; title: string } | null;
+  } | null>(null);
+
   const API_BASE =
     process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 
@@ -142,6 +148,10 @@ export default function RecordDetailPage() {
         try {
           const echos = await echoApi.listByRecord(recordId);
           if (echos.length > 0) setEcho(echos[0]);
+        } catch {}
+        try {
+          const nb = await recordsApi.neighbors(recordId);
+          setNeighbors(nb);
         } catch {}
       } catch (err) {
         showError("加载记录失败，请检查网络连接");
@@ -714,6 +724,44 @@ export default function RecordDetailPage() {
                 </button>
               )}
             </section>
+          )}
+
+          {/* 上一篇 / 下一篇 导航 */}
+          {!isEditing && neighbors && (neighbors.prev || neighbors.next) && (
+            <div className="flex items-center justify-between gap-3 pt-2">
+              {neighbors.prev ? (
+                <button
+                  onClick={() => router.push(`/record/${neighbors.prev!.id}`)}
+                  className="flex-1 text-left px-4 py-3 rounded-xl border border-[var(--border)] bg-white/50
+                    hover:border-[var(--primary)]/30 hover:bg-white transition-all group"
+                >
+                  <p className="text-[11px] text-[var(--muted-foreground)]/50 mb-0.5">
+                    ← 上一篇
+                  </p>
+                  <p className="text-sm text-[var(--foreground)]/80 truncate group-hover:text-[var(--foreground)]">
+                    {neighbors.prev.title || "无标题记录"}
+                  </p>
+                </button>
+              ) : (
+                <div className="flex-1" />
+              )}
+              {neighbors.next ? (
+                <button
+                  onClick={() => router.push(`/record/${neighbors.next!.id}`)}
+                  className="flex-1 text-right px-4 py-3 rounded-xl border border-[var(--border)] bg-white/50
+                    hover:border-[var(--primary)]/30 hover:bg-white transition-all group"
+                >
+                  <p className="text-[11px] text-[var(--muted-foreground)]/50 mb-0.5">
+                    下一篇 →
+                  </p>
+                  <p className="text-sm text-[var(--foreground)]/80 truncate group-hover:text-[var(--foreground)]">
+                    {neighbors.next.title || "无标题记录"}
+                  </p>
+                </button>
+              ) : (
+                <div className="flex-1" />
+              )}
+            </div>
           )}
         </div>
       </div>

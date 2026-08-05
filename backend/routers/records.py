@@ -166,6 +166,40 @@ def get_record(
     return _to_out(record, record.id in _guidance_id_set(db, current_user.id, [record.id]))
 
 
+@router.get("/{record_id}/neighbors")
+def get_neighbors(
+    record_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """按时间排序的相邻记录（上一篇/下一篇），用于详情页翻页导航"""
+    record = (
+        db.query(Record)
+        .filter(Record.id == record_id, Record.user_id == current_user.id, Record.is_deleted == False)
+        .first()
+    )
+    if not record:
+        raise HTTPException(status_code=404, detail="记录不存在")
+
+    ordered = (
+        db.query(Record)
+        .filter(Record.user_id == current_user.id, Record.is_deleted == False)
+        .order_by(Record.record_date.desc(), Record.created_at.desc())
+        .all()
+    )
+    idx = next((i for i, r in enumerate(ordered) if r.id == record_id), None)
+
+    def _brief(r: Record) -> dict:
+        return {"id": r.id, "title": r.title or "", "record_date": r.record_date or ""}
+
+    prev = ordered[idx + 1] if idx is not None and idx + 1 < len(ordered) else None
+    next_ = ordered[idx - 1] if idx is not None and idx > 0 else None
+    return {
+        "prev": _brief(prev) if prev else None,
+        "next": _brief(next_) if next_ else None,
+    }
+
+
 @router.put("/{record_id}", response_model=RecordOut)
 def update_record(
     record_id: str,

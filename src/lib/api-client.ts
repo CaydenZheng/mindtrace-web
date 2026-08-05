@@ -187,6 +187,11 @@ export const recordsApi = {
       record_date: record_date || "",
     }),
   get: (id: string) => api.get<any>(`/api/records/${id}`),
+  neighbors: (id: string) =>
+    api.get<{
+      prev: { id: string; title: string; record_date: string } | null;
+      next: { id: string; title: string; record_date: string } | null;
+    }>(`/api/records/${id}/neighbors`),
   update: (
     id: string,
     data: { title?: string; content?: string; record_date?: string },

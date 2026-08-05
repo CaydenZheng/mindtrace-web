@@ -521,7 +521,7 @@ export default function HomePage() {
                       </span>
                     ) : !hasMore ? (
                       <span className="text-[12px] text-[var(--muted-foreground)]/35">
-                        · 已经到底啦 ·
+                        · 共 {total} 条记录，已经到底啦 ·
                       </span>
                     ) : (
                       <span className="text-[13px] text-[var(--muted-foreground)]/40">
