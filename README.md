@@ -2,15 +2,17 @@
 
 > 日记 + AI 的反思引导工具。你写下思考记录，AI 以「镜子」角色——不评判、不建议——通过提问帮助你看清自己。
 
+MindTrace 面向有深度思考习惯的人：把脑海里的念头写下来，AI 不是导师、不是聊天伙伴，而是一面会提问的镜子——生成反思问题、连接过去的思考（回响）、持续构建你的思维画像。
+
 ## ✨ 核心功能
 
-| 功能        | 说明                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------ |
-| 📝 记录     | 日记书写、历史检索、全文搜索、主页小月历                                             |
-| 💡 思考引导 | 基于记录生成 1-3 个针对性反思问题（数量随内容丰富度），支持回答、追问、洞察总结      |
-| 🔔 回响     | 关键词多维匹配历史记录，AI 语义筛选，连接「过去的你」与「现在的你」                  |
-| 🪞 用户画像 | AI 持续构建对你特质的理解（特质描述 + 思维模型），每 10 条记录静默刷新，注入其他功能 |
-| ⚙️ 个性化   | AI 语气四选一（温柔/启发/专业/简洁）、自动引导开关                                   |
+| 功能        | 说明                                                                                                      |
+| ----------- | --------------------------------------------------------------------------------------------------------- |
+| 📝 记录     | 自由书写（标题可选 + 日期归属）、草稿自动保护（按用户隔离、7 天过期）、编辑、全文搜索、主页小月历         |
+| 💡 思考引导 | 基于记录生成 1-3 个针对性反思问题（数量随内容丰富度），支持回答、单轮追问（不可回答）、洞察总结（三段式） |
+| 🔔 回响     | 关键词多维匹配历史记录 + AI 语义筛选，连接「过去的你」与「现在的你」，可选思想家观点引用                  |
+| 🪞 用户画像 | AI 持续构建对你特质的理解（特质描述 + 思维模型），每 10 条记录静默刷新，注入其他功能                      |
+| ⚙️ 个性化   | AI 语气四选一（温柔/启发/专业/简洁）、自动引导开关、发送前脱敏（自填敏感词）、五功能 max_tokens 调配      |
 
 ## 🏗 技术栈
 
@@ -47,16 +49,19 @@
 routers/ai.py / echo.py / profile.py
         │  fill_template()（Jinja2 渲染，支持 {% if %} 条件区块）
         ▼
-prompts/registry.py ──▶ 模板库（v3 为主力）
+prompts/registry.py ──▶ 模板库（v3 为主力，版本号可回滚）
         │
         ▼
 client.call_ai_with_retry() ──▶ DeepSeek API
-   ├─ max_tokens 按功能定档 + thinking 开关 + reasoning_effort
+   ├─ max_tokens 按功能定档（可被用户覆盖）+ thinking 开关 + reasoning_effort
    ├─ json_object=True（response_format）
    └─ 自动降级：思考模式 content 为空 → 自动关思考重试
         │
         ▼
 harness.py（JSON 提取 / 质量评估 / 兜底）→ hooks.py（限流/内容长度，按请求类型分桶）
+        │
+        ▼
+anonymize.py（出站脱敏：用户自填敏感词替换为「已脱敏」，仅内存不落库）
 ```
 
 ## 🚀 快速开始（Docker 部署，无需安装 node/python）
@@ -86,8 +91,6 @@ docker compose up -d --build
 ```
 
 **验证环境可用**：注册账号 → 写一条记录 → 详情页点「生成思考引导」→ 正常返回 1-3 个反思问题即为可用。
-
-> ⏱ **实测耗时**：待首次在干净机器上完整走通后填写。步骤可复现，不承诺固定时长。
 
 **你的数据在哪**：SQLite 文件位于 Docker volume `mindtrace_data`（容器内 `/data/mindtrace.db`），重启/升级不丢数据；**备份 = 复制这一个文件**（见下节）。
 
@@ -128,12 +131,12 @@ npm run dev                 # http://localhost:3000
 **常用验证**：
 
 ```bash
-cd backend && python -m pytest -q                       # 后端测试（53 个用例）
+cd backend && python -m pytest -q                       # 后端测试
 python -m py_compile $(find backend -name '*.py' -not -path '*__pycache__*')  # 后端语法
-npx tsc --noEmit                                        # 前端类型
+npx tsc --noEmit && npx vitest run                      # 前端类型 + 单测
 ```
 
-> 提交前会经过 pre-commit 质检线（prettier → tsc → py_compile → pytest），任一步失败会被拦截。
+> 提交前会经过 pre-commit 质检线（prettier → tsc → vitest → py_compile → pytest），任一步失败会被拦截。
 
 ## 📁 项目结构
 
@@ -146,11 +149,12 @@ mindtrace-web/
 │   ├── schemas/             # Pydantic 请求/响应校验
 │   ├── routers/             # auth / records / think-guidance / echo / profile / ai / memory
 │   ├── ai/                  # AI 管线（核心资产）
-│   │   ├── client.py        # DeepSeek 调用 + max_tokens/thinking/effort 定档 + 自动降级
+│   │   ├── client.py        # DeepSeek 调用 + max_tokens 定档（可用户覆盖）+ 自动降级
 │   │   ├── prompts/         # v3 主力模板（generate / analyze）+ 回响 / 画像 / 概述模板
 │   │   ├── harness.py       # JSON 提取 / 质量评估 / 兜底
 │   │   ├── hooks.py         # RateLimit + ContentLength（按请求类型分桶）
 │   │   ├── context.py       # 长记录概述（>2000 字先压缩，缓存 ai_summary）
+│   │   ├── anonymize.py     # 出站脱敏（用户自填敏感词替换为「已脱敏」）
 │   │   └── tones.py         # AI 语气映射
 │   ├── tests/               # pytest：harness / hooks / 路由冒烟 / bug 回归（golden tests）
 │   └── alembic/             # 数据库迁移
@@ -164,9 +168,18 @@ mindtrace-web/
 ├── setup.sh                 # 初始化：生成 JWT_SECRET + 校验 AI_API_KEY
 ├── backup.sh                # SQLite 备份（复制文件，可选加密）
 ├── upgrade.sh               # 升级：pull → build → 自动迁移
-└── docs/                    # 本地文档（PRD / 设计 / 阶段总结，仅白名单入库）
+└── docs/                    # 文档（仅白名单入库，其余为本地工作文档）
 ```
 
 ## 📚 文档
 
-产品与设计文档（PRD、AI 功能细节等）为本地工作文档，不随仓库分发；仓库内开发指南见 AGENTS.md 与 skills/。
+| 文档                   | 内容                                                              |
+| ---------------------- | ----------------------------------------------------------------- |
+| `docs/项目说明.md`     | 项目全貌导航：架构 / 目录 / 数据模型 / AI 参数定档表 / 开发约定   |
+| `docs/PRD.md`          | 产品需求文档（v1.1：产品定义、核心功能、非功能需求、信息架构）    |
+| `docs/ai功能.md`       | AI 五功能全链路细节（输入 / 输出 / 存储 / 前端渲染 / PRD 符合度） |
+| `docs/标准开发须知.md` | 开发流程规范（八荣八耻、提交规范、验证命令、红线）                |
+| `AGENTS.md`            | AI 编程工具（Cursor / Claude Code / Codex 等）的项目上下文        |
+| `skills/`              | 标准工序：改提示词 / 调 AI 参数 / 新增 AI 功能 / 新增前端页面     |
+
+> 其余 docs/ 文件（问卷、交接、笔记、日志等）为本地工作文档，不随仓库分发。
