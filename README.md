@@ -212,7 +212,7 @@ mindtrace-web/
 ├── setup.sh                 # 初始化：生成 JWT_SECRET + 校验 AI_API_KEY
 ├── backup.sh                # SQLite 备份（复制文件，可选加密）
 ├── upgrade.sh               # 升级：pull → build → 自动迁移
-└── docs/                    # 文档（仅白名单入库，其余为本地工作文档）
+└── docs/                    # 项目文档（PRD / 项目说明 / ai功能 / 开发须知）
 ```
 
 ## 📚 文档
@@ -225,5 +225,3 @@ mindtrace-web/
 | `docs/标准开发须知.md` | 开发流程规范（八荣八耻、提交规范、验证命令、红线）                |
 | `AGENTS.md`            | AI 编程工具（Cursor / Claude Code / Codex 等）的项目上下文        |
 | `skills/`              | 标准工序：改提示词 / 调 AI 参数 / 新增 AI 功能 / 新增前端页面     |
-
-> 其余 docs/ 文件（问卷、交接、笔记、日志等）为本地工作文档，不随仓库分发。

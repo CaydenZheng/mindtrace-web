@@ -53,7 +53,7 @@ npx tsc --noEmit
 
 1. **数据库仅 SQLite**：不引入 PostgreSQL 双轨
 2. **不动废弃边界**：废弃路由（diaries/thinking/summary/settings/reminder/feedback）、废弃模型、v1/v2 旧模板——不加功能、不迁移（清理需先与维护者确认）
-3. **docs/ 不入库**：docs/ 为本地工作文档，不随仓库分发；个人笔记/问卷/日志等内部文档一律禁止提交
+3. **docs/ 仅白名单入库**：非白名单文件一律禁止提交（白名单：项目说明.md / 标准开发须知.md / ai功能.md / PRD.md）
 4. **AI 模板改动必须三同步**：variables 列表 + 版本号 +1 + golden tests 全绿（历史教训：v3 格式不匹配曾导致 100% 走兜底问题）
 5. **AI 调用统一走 `ai/client.py` 的 `call_ai_with_retry`**：禁止绕过直接调 API
 6. **小步提交**：一个逻辑一个 commit，禁止 `git add .`；commit message 用 `type: 简述`（feat/fix/docs/refactor/chore/test）
