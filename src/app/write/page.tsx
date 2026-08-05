@@ -1,14 +1,19 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Send, Calendar } from "lucide-react";
 import { AuthGuard } from "@/app/components/AuthGuard";
 import { recordsApi } from "@/lib/api-client";
-import { showError, showInfo } from "@/lib/toast-utils";
+import { showError } from "@/lib/toast-utils";
 import { handleEditorKeyDown } from "@/lib/text-editor";
-
-const DRAFT_KEY = "mindtrace-draft"; // 写日记草稿（localStorage）
+import {
+  getDraftKey,
+  loadDraft,
+  saveDraft,
+  clearDraft,
+  clearLegacyDraft,
+} from "@/lib/draft";
 
 export default function WritePage() {
   const router = useRouter();
@@ -17,36 +22,38 @@ export default function WritePage() {
   const [recordDate, setRecordDate] = useState("");
   const [saving, setSaving] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false); // 恢复草稿提示条
+  const draftKeyRef = useRef<string | null>(null); // 当前用户草稿键（mount 时确定）
 
   useEffect(() => {
     const today = new Date().toLocaleDateString("sv-SE"); // YYYY-MM-DD 本地时区
-    // 恢复上次未保存的草稿（优先于空内容）
-    try {
-      const raw = localStorage.getItem(DRAFT_KEY);
-      if (raw) {
-        const draft = JSON.parse(raw);
-        if (draft?.content) {
-          setTitle(draft.title || "");
-          setContent(draft.content);
-          setRecordDate(draft.recordDate || today);
-          showInfo("已恢复上次未保存的草稿");
-          return;
-        }
-      }
-    } catch {}
+    // 旧版全局键无法归属用户，一律清除（防跨用户泄露）
+    clearLegacyDraft();
+    const key = getDraftKey();
+    draftKeyRef.current = key;
+    // 恢复上次未保存的草稿（仅当前用户，7 天内有效）
+    const draft = loadDraft(key);
+    if (draft) {
+      setTitle(draft.title || "");
+      setContent(draft.content);
+      setRecordDate(draft.recordDate || today);
+      setDraftRestored(true);
+      return;
+    }
     setRecordDate(today);
   }, []);
 
   // 草稿自动保存：输入停止 3 秒后写入 localStorage（防误关/崩溃丢文字）
+  // 内容删空 = 放弃草稿：清除存储，避免旧草稿下次复活
   useEffect(() => {
-    if (!content.trim()) return;
+    const key = draftKeyRef.current;
+    if (!key) return;
     const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(
-          DRAFT_KEY,
-          JSON.stringify({ title, content, recordDate, savedAt: Date.now() }),
-        );
-      } catch {}
+      if (!content.trim()) {
+        clearDraft(key);
+        return;
+      }
+      saveDraft(key, { title, content, recordDate, savedAt: Date.now() });
     }, 3000);
     return () => clearTimeout(timer);
   }, [content, title, recordDate]);
@@ -68,6 +75,15 @@ export default function WritePage() {
     router.back();
   }, [hasContent, router]);
 
+  // 放弃草稿：清除存储并清空编辑区（用户明确不要这段内容）
+  const discardDraft = () => {
+    clearDraft(draftKeyRef.current);
+    setTitle("");
+    setContent("");
+    setRecordDate(new Date().toLocaleDateString("sv-SE"));
+    setDraftRestored(false);
+  };
+
   const handleSave = async () => {
     if (!content.trim() || saving) return;
     setSaving(true);
@@ -78,9 +94,8 @@ export default function WritePage() {
         recordDate,
       );
       // 带 auto=1 标记，详情页据此判断是否自动生成思考引导（取决于设置）
-      try {
-        localStorage.removeItem(DRAFT_KEY); // 已保存，清除草稿
-      } catch {}
+      clearDraft(draftKeyRef.current); // 已保存，清除草稿
+      setDraftRestored(false);
       router.push(`/record/${record.id}?auto=1`);
     } catch (err) {
       showError("保存失败，请检查网络连接");
@@ -135,6 +150,7 @@ export default function WritePage() {
                       value={recordDate}
                       onChange={(e) => {
                         setRecordDate(e.target.value);
+                        setDraftRestored(false);
                         setShowDatePicker(false);
                       }}
                       className="text-sm border border-[var(--border)] rounded-lg px-2 py-1 outline-none focus:border-[var(--primary)]"
@@ -158,12 +174,32 @@ export default function WritePage() {
           </div>
         </header>
 
+        <div className="max-w-2xl mx-auto px-4 pt-4">
+          {draftRestored && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-400/40 bg-amber-50/80 dark:bg-amber-500/10 px-4 py-2.5 text-sm text-amber-700 dark:text-amber-300">
+              <span className="flex items-center gap-2 min-w-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block shrink-0" />
+                <span className="truncate">已恢复上次未保存的草稿</span>
+              </span>
+              <button
+                onClick={discardDraft}
+                className="text-xs underline underline-offset-2 shrink-0 hover:opacity-70 transition-opacity"
+              >
+                放弃草稿
+              </button>
+            </div>
+          )}
+        </div>
+
         <div className="max-w-2xl mx-auto px-4 py-8">
           {/* 标题输入 */}
           <input
             type="text"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              setDraftRestored(false);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter") e.preventDefault();
             }}
@@ -177,7 +213,10 @@ export default function WritePage() {
           <textarea
             autoFocus
             value={content}
-            onChange={(e) => setContent(e.target.value)}
+            onChange={(e) => {
+              setContent(e.target.value);
+              setDraftRestored(false);
+            }}
             onKeyDown={(e) => {
               handleEditorKeyDown(e, content, setContent); // Tab 缩进 / 回车自动缩进
               handleKeyDown(e); // Ctrl+Enter 保存
