@@ -22,6 +22,7 @@ import {
   authApi,
 } from "@/lib/api-client";
 import { showError } from "@/lib/toast-utils";
+import { handleEditorKeyDown } from "@/lib/text-editor";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -441,8 +442,14 @@ export default function RecordDetailPage() {
               <textarea
                 value={editContent}
                 onChange={(e) => setEditContent(e.target.value)}
+                onKeyDown={(e) =>
+                  handleEditorKeyDown(e, editContent, setEditContent)
+                }
                 className="w-full min-h-[40vh] bg-transparent text-[var(--foreground)] text-lg leading-relaxed resize-none outline-none"
               />
+              <div className="text-right text-xs text-[var(--muted-foreground)]/45 -mt-2">
+                共 {editContent.length} 字
+              </div>
               <div className="flex gap-2">
                 <button
                   onClick={handleSaveEdit}

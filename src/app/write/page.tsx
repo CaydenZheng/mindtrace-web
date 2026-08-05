@@ -6,6 +6,7 @@ import { ArrowLeft, Send, Calendar } from "lucide-react";
 import { AuthGuard } from "@/app/components/AuthGuard";
 import { recordsApi } from "@/lib/api-client";
 import { showError } from "@/lib/toast-utils";
+import { handleEditorKeyDown } from "@/lib/text-editor";
 
 export default function WritePage() {
   const router = useRouter();
@@ -143,12 +144,19 @@ export default function WritePage() {
             autoFocus
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            onKeyDown={handleKeyDown}
+            onKeyDown={(e) => {
+              handleEditorKeyDown(e, content, setContent); // Tab 缩进 / 回车自动缩进
+              handleKeyDown(e); // Ctrl+Enter 保存
+            }}
             placeholder="此刻，你在想什么？"
             className="w-full min-h-[50vh] bg-transparent text-[var(--foreground)] text-lg leading-relaxed
               placeholder:text-[var(--muted-foreground)]/40 resize-none outline-none
               font-[family-name:var(--font-inter)]"
           />
+          {/* 字数统计 */}
+          <div className="text-right text-xs text-[var(--muted-foreground)]/45 mt-2">
+            共 {content.length} 字
+          </div>
         </div>
       </div>
     </AuthGuard>
