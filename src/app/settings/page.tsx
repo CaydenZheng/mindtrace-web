@@ -13,6 +13,8 @@ export default function SettingsPage() {
   const [aiTone, setAiTone] = useState("gentle");
   const [autoGuidance, setAutoGuidance] = useState(true);
   const [anonymize, setAnonymize] = useState(false);
+  const [sensitiveWords, setSensitiveWords] = useState<string[]>([]);
+  const [wordInput, setWordInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [editingField, setEditingField] = useState<
@@ -29,6 +31,7 @@ export default function SettingsPage() {
         setAiTone(prefs.ai_tone || "gentle");
         setAutoGuidance(prefs.auto_guidance === true); // Q10a：默认关闭
         setAnonymize(prefs.anonymize || false);
+        setSensitiveWords(prefs.sensitive_words || []);
       } catch (err) {
         console.error("加载设置失败:", err);
         showError("加载设置失败");
@@ -56,6 +59,39 @@ export default function SettingsPage() {
   const handleLogout = () => {
     clearToken();
     router.push("/login");
+  };
+
+  const addSensitiveWord = async () => {
+    const word = wordInput.trim();
+    if (!word) return;
+    if (sensitiveWords.includes(word)) {
+      setWordInput(""); // 已存在，忽略（去重）
+      return;
+    }
+    const prev = sensitiveWords;
+    const next = [...prev, word];
+    setSensitiveWords(next);
+    setWordInput("");
+    try {
+      await preferencesApi.update({ sensitive_words: next });
+    } catch (err) {
+      console.error("保存敏感词失败:", err);
+      setSensitiveWords(prev);
+      showError("保存失败，请重试");
+    }
+  };
+
+  const removeSensitiveWord = async (word: string) => {
+    const prev = sensitiveWords;
+    const next = prev.filter((w) => w !== word);
+    setSensitiveWords(next);
+    try {
+      await preferencesApi.update({ sensitive_words: next });
+    } catch (err) {
+      console.error("保存敏感词失败:", err);
+      setSensitiveWords(prev);
+      showError("保存失败，请重试");
+    }
   };
 
   const startEditProfile = (field: "username" | "nickname") => {
@@ -221,25 +257,78 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          {/* 脱敏选项（占位：功能开发中） */}
-          <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)] opacity-60">
+          {/* 脱敏选项 */}
+          <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-medium text-[var(--foreground)]">
                   发送前脱敏
                 </h3>
                 <p className="text-xs text-[var(--muted-foreground)] mt-1">
-                  将记录发给 AI 前替换电话、邮箱等敏感信息（在开发）
+                  将记录发给 AI 前替换你自定义的敏感词（替换为「已脱敏」）
                 </p>
               </div>
               <button
-                disabled
-                className="relative w-11 h-6 rounded-full bg-gray-300 dark:bg-[var(--switch-background)] cursor-not-allowed"
-                title="功能开发中"
+                onClick={() => {
+                  const next = !anonymize;
+                  setAnonymize(next);
+                  handleSave("anonymize", next);
+                }}
+                className={`relative w-11 h-6 rounded-full transition-colors ${
+                  anonymize
+                    ? "bg-[var(--primary)]"
+                    : "bg-gray-300 dark:bg-[var(--switch-background)]"
+                }`}
               >
-                <span className="absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-[var(--card)] rounded-full shadow" />
+                <span
+                  className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-[var(--card)] rounded-full shadow transition-transform ${
+                    anonymize ? "translate-x-5" : ""
+                  }`}
+                />
               </button>
             </div>
+            {anonymize && (
+              <div className="mt-4 space-y-3">
+                <div className="flex gap-2">
+                  <input
+                    value={wordInput}
+                    onChange={(e) => setWordInput(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && addSensitiveWord()}
+                    placeholder="输入敏感词，回车添加"
+                    className="flex-1 min-w-0 px-3 py-2 text-sm rounded-xl border border-[var(--border)] bg-[var(--input-background)] outline-none focus:border-[var(--primary)]/40"
+                  />
+                  <button
+                    onClick={addSensitiveWord}
+                    className="px-3 py-2 text-sm rounded-xl bg-[var(--primary)] text-white hover:opacity-90 shrink-0"
+                  >
+                    添加
+                  </button>
+                </div>
+                {sensitiveWords.length === 0 ? (
+                  <p className="text-xs text-[var(--muted-foreground)]">
+                    未设置任何敏感词，开启后不会替换任何内容（系统不预设敏感词，请自行添加）
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {sensitiveWords.map((word) => (
+                      <span
+                        key={word}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-full border border-[var(--border)] bg-[var(--secondary)]/60 text-[var(--foreground)]"
+                      >
+                        {word}
+                        <button
+                          onClick={() => removeSensitiveWord(word)}
+                          className="text-[var(--muted-foreground)] hover:text-red-500 transition-colors"
+                          title="删除"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </section>
 
           {/* 账户 */}

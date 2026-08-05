@@ -247,6 +247,7 @@ export const preferencesApi = {
     ai_tone?: string;
     auto_guidance?: boolean;
     anonymize?: boolean;
+    sensitive_words?: string[];
   }) => api.put<any>("/api/auth/preferences", data),
 };
 
