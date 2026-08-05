@@ -5,7 +5,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
   <a href="https://github.com/CaydenZheng/mindtrace-web/actions"><img src="https://img.shields.io/github/actions/workflow/status/CaydenZheng/mindtrace-web/ci.yml" alt="CI"></a>
-  <img src="https://img.shields.io/badge/tests-91%20passed-brightgreen" alt="Tests: 91 passed">
+  <img src="https://img.shields.io/badge/tests-97%20passed-brightgreen" alt="Tests: 97 passed">
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs Welcome"></a>
 </p>
 
