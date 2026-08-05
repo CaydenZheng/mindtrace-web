@@ -12,7 +12,7 @@
 
 | 路径                                 | 职责                                                                               | 改什么进哪里                                               |
 | ------------------------------------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `backend/ai/prompts/`                | **AI 模板库**（v3 主力：v3_generate / v3_analyze；v1_echo / v1_profile_update 等） | 改 AI 行为 → 改模板（版本号 +1，见 skills/edit-prompt.md） |
+| `backend/ai/prompts/`                | **AI 模板库**（v3 主力：v3_generate / v3_analyze；v1_echo / v2_profile_update 等） | 改 AI 行为 → 改模板（版本号 +1，见 skills/edit-prompt.md） |
 | `backend/ai/prompts/registry.py`     | 模板注册中心 + `fill_template()`（Jinja2 渲染）                                    | 新增/升级模板 → 注册                                       |
 | `backend/ai/harness.py`              | JSON 提取 / 质量评估 / 兜底 / 文本工具                                             | 改输出格式 → 必须同步解析评估                              |
 | `backend/ai/client.py`               | `call_ai_with_retry` + `TOKENS_*` 定档 + 思考开关                                  | 调调用参数（见 skills/tune-ai-params.md）                  |
