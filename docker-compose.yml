@@ -2,7 +2,7 @@ version: "3.8"
 
 services:
   # ============================================
-  # FastAPI 后端（SQLite，数据落 volume；备份=复制文件）
+  # FastAPI 后端（SQLite，数据落 volume；使用 backup.sh 在线备份）
   # ============================================
   backend:
     build:
@@ -22,9 +22,18 @@ services:
       SENTRY_DSN: ${SENTRY_DSN:-}
     volumes:
       - mindtrace_data:/data
+    networks:
+      backend_proxy:
+        ipv4_address: ${PROXY_BACKEND_IP:-172.30.241.3}
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=5)"]
+      interval: 30s
+      timeout: 6s
+      start_period: 20s
+      retries: 3
     command: >
-      sh -c "alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 8000"
+      sh -c "alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=${PROXY_NGINX_IP:-172.30.241.2}"
 
   # ============================================
   # Next.js 前端（多阶段镜像：build → node 运行）
@@ -44,12 +53,24 @@ services:
     container_name: mindtrace-nginx
     ports:
       - "80:80"
+    networks:
+      default: {}
+      backend_proxy:
+        ipv4_address: ${PROXY_NGINX_IP:-172.30.241.2}
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
-      - backend
-      - frontend
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
     restart: unless-stopped
 
 volumes:
   mindtrace_data:
+
+networks:
+  backend_proxy:
+    ipam:
+      config:
+        - subnet: ${PROXY_SUBNET:-172.30.241.0/29}

@@ -10,9 +10,15 @@ tsconfig.tsbuildinfo
 # 后端与内部文档（前端镜像不需要）
 backend/
 docs/
+本地辅助/
 
 # 数据与杂项
 *.db
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/.env*
+backups/
 *.pyc
 .git/
 .vscode/

@@ -4,6 +4,10 @@ node_modules/
 tsconfig.tsbuildinfo
 
 # 环境与密钥
+.env*
+!.env.example
+!.env.local.example
+!backend/.env.example
 .env.local
 .env*.local
 backend/.env
@@ -11,6 +15,8 @@ backend/.env
 # 数据与 Python 产物
 backend/mindtrace.db
 *.db
+*.db-*
+*.sqlite*
 backups/
 __pycache__/
 *.pyc
@@ -20,6 +26,9 @@ venv/
 
 # 编辑器
 .vscode/
+
+# 本地开发辅助文档（不入库）
+/本地辅助/
 
 # docs/ 仅以下白名单文件入库，其余一律忽略
 # 注意：不能写 docs/（整目录排除会使下方 ! 例外失效），必须用 docs/**

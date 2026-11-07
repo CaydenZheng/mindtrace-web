@@ -23,7 +23,7 @@ ENV NODE_ENV=production
 
 # 仅安装生产依赖（next 运行时必需）
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
 # 拷贝构建产物
 COPY --from=builder /app/.next ./.next

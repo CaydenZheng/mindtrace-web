@@ -5,7 +5,7 @@ MindTrace FastAPI Backend — 主入口
 """
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -98,7 +98,7 @@ app.include_router(memory_router)
 
 
 @app.get("/api/health")
-def health_check():
+def health_check(response: Response):
     """健康检查：探测数据库连通性 + AI 配置状态"""
     database_status = "ok"
     try:
@@ -107,9 +107,10 @@ def health_check():
     except Exception as e:
         logger.error("健康检查：数据库探测失败: %s", e)
         database_status = "error"
+        response.status_code = 503
 
     return {
-        "status": "ok",
+        "status": "ok" if database_status == "ok" else "error",
         "service": "mindtrace-api",
         "database": database_status,
         "ai_configured": bool(AI_API_KEY),

@@ -1,67 +1,57 @@
 #!/usr/bin/env sh
-# ============================================================
-# MindTrace 数据备份脚本
-# 用法：./backup.sh [目标目录]   （默认 backups/）
-# SQLite 备份 = 复制文件。数据来源：
-#   - Docker 部署：从 backend 容器 volume（/data/mindtrace.db）复制
-#   - 本地开发：复制 backend/mindtrace.db
-# 可选 AES-256 加密（openssl 可用时交互式询问）
-# 提示：追求强一致快照时，可先 docker compose stop backend 再备份
-# ============================================================
-set -e
-
+# Consistent online SQLite backup with an explicitly selected source.
+set -eu
+umask 077
 cd "$(dirname "$0")"
 
-BACKUP_DIR="${1:-backups}"
+# Source selection is explicit. Discovery errors must never select a different DB.
+MODE="${1:-}"
+case "$MODE" in
+  docker)
+    BACKUP_DIR="${2:-backups}"
+    command -v docker >/dev/null 2>&1 || { echo "Docker 不可用，备份失败" >&2; exit 1; }
+    SERVICES=$(docker compose ps --status running --services) || exit 1
+    printf '%s\n' "$SERVICES" | grep -qx backend || { echo "backend 未运行，备份失败" >&2; exit 1; }
+    SOURCE="docker:backend:/data/mindtrace.db"
+    ;;
+  local)
+    [ -n "${2:-}" ] || { echo "本地备份必须显式指定 SQLite 路径" >&2; exit 2; }
+    SOURCE="$2"
+    [ -f "$SOURCE" ] || { echo "指定数据库不存在" >&2; exit 1; }
+    BACKUP_DIR="${3:-backups}"
+    ;;
+  *)
+    echo "用法: ./backup.sh docker [目标目录] | ./backup.sh local <SQLite路径> [目标目录]" >&2
+    exit 2
+    ;;
+esac
 STAMP=$(date +%Y%m%d-%H%M%S)
-BACKUP_FILE="${BACKUP_DIR}/mindtrace-${STAMP}.db"
-
+BACKUP_FILE="${BACKUP_DIR}/mindtrace-${STAMP}-$$.db"
+PARTIAL="${BACKUP_FILE}.partial"
 mkdir -p "$BACKUP_DIR"
-
-echo "=== MindTrace 备份 ==="
-
-# ---- 1. 定位数据库文件 ----
-SRC=""
-if command -v docker >/dev/null 2>&1 && docker compose ps --services 2>/dev/null | grep -q backend; then
-  echo "[1/3] 从 Docker volume 备份（backend 容器 /data/mindtrace.db）…"
-  if docker compose cp backend:/data/mindtrace.db "$BACKUP_FILE"; then
-    SRC="docker"
-  fi
+trap 'rm -f "$PARTIAL"' EXIT HUP INT TERM
+echo "备份源：$SOURCE"
+if [ "$MODE" = "docker" ]; then
+  docker compose exec -T backend python sqlite_backup.py /data/mindtrace.db - > "$PARTIAL"
+else
+  "${PYTHON:-python3}" backend/sqlite_backup.py "$SOURCE" "$PARTIAL"
 fi
+mv "$PARTIAL" "$BACKUP_FILE"
 
-if [ -z "$SRC" ]; then
-  if [ -f "backend/mindtrace.db" ]; then
-    echo "[1/3] 从本地开发库备份（backend/mindtrace.db）…"
-    cp backend/mindtrace.db "$BACKUP_FILE"
-  else
-    echo "✗ 未找到可备份的数据库（Docker 未运行，且 backend/mindtrace.db 不存在）"
-    exit 1
-  fi
-fi
-
-# ---- 2. 可选加密 ----
-if command -v openssl >/dev/null 2>&1; then
+if command -v openssl >/dev/null 2>&1 && [ -t 0 ]; then
   printf "是否加密备份？(y/N) "
   read -r ENCRYPT
   if [ "$ENCRYPT" = "y" ] || [ "$ENCRYPT" = "Y" ]; then
-    openssl enc -aes-256-cbc -salt -in "$BACKUP_FILE" -out "${BACKUP_FILE}.enc"
+    PARTIAL="${BACKUP_FILE}.enc.partial"
+    openssl enc -aes-256-cbc -pbkdf2 -salt -in "$BACKUP_FILE" -out "$PARTIAL"
+    mv "$PARTIAL" "${BACKUP_FILE}.enc"
     rm -f "$BACKUP_FILE"
     BACKUP_FILE="${BACKUP_FILE}.enc"
-    echo "[2/3] 已加密（AES-256-CBC，请牢记密码，丢失无法恢复）"
-  else
-    echo "[2/3] 未加密"
   fi
-else
-  echo "[2/3] 未找到 openssl，跳过加密（备份未加密）"
 fi
-
-# ---- 3. 输出 ----
-SIZE=$(du -h "$BACKUP_FILE" | cut -f1)
-echo "[3/3] 备份完成：$BACKUP_FILE（$SIZE）"
-echo ""
-echo "=== 恢复方法 ==="
-echo "  # Docker 部署：先停 backend，再覆盖，最后启动"
-echo "  docker compose stop backend"
-echo "  docker compose cp ${BACKUP_FILE##*/} backend:/data/mindtrace.db"
-echo "  docker compose start backend"
-echo "  # 本地开发：直接复制覆盖 backend/mindtrace.db 后重启后端即可"
+echo "备份完成：$BACKUP_FILE（源：$SOURCE，SQLite quick_check 已通过）"
+if command -v sha256sum >/dev/null 2>&1; then sha256sum "$BACKUP_FILE"; fi
+echo "恢复前停止后端，并另行备份当前数据库及其 -wal/-shm 文件。"
+echo "加密备份先解密：openssl enc -d -aes-256-cbc -pbkdf2 -in <备份.db.enc> -out <恢复.db>"
+echo "确认旧库连接全部关闭后，移走旧库及残留 -wal/-shm，再将恢复.db 放到原数据库路径。"
+echo "Docker 数据库路径：backend:/data/mindtrace.db；本地：backend/mindtrace.db。完成后启动后端。"
