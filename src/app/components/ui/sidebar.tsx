@@ -8,7 +8,7 @@ import { PanelLeftIcon } from "lucide-react";
 import { useIsMobile } from "./use-mobile";
 import { cn } from "./utils";
 import { Button } from "./button";
-import { Input } from '@/app/components/ui/input';
+import { Input } from "@/app/components/ui/input";
 import { Separator } from "./separator";
 import {
   Sheet,
@@ -415,9 +415,7 @@ function SidebarGroupLabel({
       {...props}
     >
       {/* 核心修改2：包裹子元素为单个span */}
-      <span className="flex items-center gap-2 w-full">
-        {props.children}
-      </span>
+      <span className="flex items-center gap-2 w-full">{props.children}</span>
     </Comp>
   );
 }
@@ -443,9 +441,7 @@ function SidebarGroupAction({
       {...props}
     >
       {/* 核心修改3：包裹子元素为单个span */}
-      <span className="flex items-center justify-center">
-        {props.children}
-      </span>
+      <span className="flex items-center justify-center">{props.children}</span>
     </Comp>
   );
 }
@@ -526,9 +522,7 @@ function SidebarMenuButton({
 
   // 核心修改4：包裹children为单个span（解决「提醒设置」按钮的多子元素问题）
   const buttonContent = (
-    <span className="flex items-center gap-2 w-full">
-      {props.children}
-    </span>
+    <span className="flex items-center gap-2 w-full">{props.children}</span>
   );
 
   const button = (
@@ -597,9 +591,7 @@ function SidebarMenuAction({
       {...props}
     >
       {/* 核心修改5：包裹子元素为单个span */}
-      <span className="flex items-center justify-center">
-        {props.children}
-      </span>
+      <span className="flex items-center justify-center">{props.children}</span>
     </Comp>
   );
 }
@@ -633,10 +625,8 @@ function SidebarMenuSkeleton({
 }: React.ComponentProps<"div"> & {
   showIcon?: boolean;
 }) {
-  // Random width between 50 to 90%.
-  const width = React.useMemo(() => {
-    return `${Math.floor(Math.random() * 40) + 50}%`;
-  }, []);
+  // Stable skeleton width across server and client renders.
+  const width = "70%";
 
   return (
     <div
@@ -723,9 +713,7 @@ function SidebarMenuSubButton({
       {...props}
     >
       {/* 核心修改6：包裹子元素为单个span */}
-      <span className="flex items-center gap-2 w-full">
-        {props.children}
-      </span>
+      <span className="flex items-center gap-2 w-full">{props.children}</span>
     </Comp>
   );
 }

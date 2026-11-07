@@ -6,7 +6,7 @@
 ## 1. 项目一句话
 
 **MindTrace（日迹）**：日记 + AI 反思引导工具。用户写下思考记录，AI 以「镜子」角色（不评判、不建议）通过提问帮用户看清自己。
-技术栈：FastAPI + SQLAlchemy 后端（`backend/`）｜ Next.js 14 + TypeScript 前端（`src/`）｜ 数据库**仅 SQLite**（无 PG 双轨）｜ AI 走 DeepSeek（OpenAI 兼容 API，`deepseek-v4-flash` 思考模式）。
+技术栈：FastAPI + SQLAlchemy 后端（`backend/`）｜ Next.js 16 + TypeScript 前端（`src/`）｜ 数据库**仅 SQLite**（无 PG 双轨）｜ AI 走 DeepSeek（OpenAI 兼容 API，`deepseek-v4-flash` 思考模式）。
 
 ## 2. 目录地图
 
