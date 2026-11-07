@@ -2,14 +2,16 @@
 routers/ai.py — AI 生成问题 + 分析回答接口（v3 端点 + Hook 管线）
 """
 import time
+from copy import deepcopy
 import uuid
-from typing import List
+from typing import List, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
+from concurrency import guard_record, update_guidance
 from database import get_db
 from models.user import User
 from models.record import Record
@@ -20,7 +22,7 @@ from middleware.auth import get_current_user
 from utils import fmt_datetime
 from ai.client import call_ai_with_retry, TOKEN_LIMITS, resolve_max_tokens
 from ai.context import get_record_context
-from ai.anonymize import anonymize_text, get_sensitive_words
+from ai.anonymize import anonymize_text, get_sensitive_words, anonymize_messages
 from ai.harness import (
     extract_json,
     evaluate_generate_question,
@@ -35,6 +37,9 @@ from ai.harness import (
 from ai.prompts.registry import fill_template
 from ai.hooks import HookPipeline, HookContext, create_default_pipeline
 from ai.tones import get_tone_instruction
+from ai.output import validate_output, QuestionsOutput, FollowUpOutput, SummaryOutput
+from ai.telemetry import save_outcome
+from ai.harness import EvaluationResult
 
 router = APIRouter(prefix="/api/ai", tags=["AI"])
 
@@ -56,7 +61,7 @@ class GenerateQuestionsRequest(BaseModel):
 
 class AnalyzeAnswerRequestV3(BaseModel):
     guidance_id: str = Field(..., description="思考引导 ID")
-    action: str = Field(default="follow_up", description="follow_up | summarize")
+    action: Literal["follow_up", "summarize"] = Field(default="follow_up", description="follow_up | summarize")
 
 
 @router.post("/generate-questions")
@@ -74,6 +79,8 @@ async def generate_questions(
     if not record:
         raise HTTPException(status_code=404, detail="记录不存在")
 
+    record_id, user_id = record.id, current_user.id
+    record_revision, generation = record.revision, record.guidance_generation
     user_profile = _format_user_profile_for_prompt(current_user.memory)
     sensitive_words = get_sensitive_words(current_user)
 
@@ -81,10 +88,11 @@ async def generate_questions(
     recent_records = (
         db.query(Record)
         .filter(Record.user_id == current_user.id, Record.is_deleted == False, Record.id != body.record_id)
-        .order_by(Record.record_date.asc())
+        .order_by(Record.record_date.desc(), Record.created_at.desc(), Record.id.desc())
         .limit(5)
         .all()
     )
+    recent_records.reverse()
     recent_context = ""
     if recent_records:
         recent_context = "\n\n---\n\n".join(
@@ -98,7 +106,7 @@ async def generate_questions(
     if ctx.should_abort:
         raise HTTPException(status_code=429, detail=ctx.abort_reason)
 
-    start_time = time.time()
+    start_time = time.monotonic()
     record_context = await get_record_context(record, db, sensitive_words)
     filled = fill_template("generate_question", {
         "recordContent": record_context,
@@ -106,101 +114,49 @@ async def generate_questions(
         "recentContext": recent_context,
         "toneInstruction": get_tone_instruction(current_user.preferences),
     })
-    if not filled:
-        fb = get_fallback_question()
-        guidance = ThinkGuidance(
-            id=str(uuid.uuid4()),
-            record_id=record.id,
-            user_id=current_user.id,
-            questions=[{"text": fb["question"], "style": "perspective"}],
-            harness_score=0.5,
-            status="pending",
+    raw, attempts = None, 0
+    if filled:
+        raw, attempts = await call_ai_with_retry(
+            anonymize_messages(filled.messages, sensitive_words),
+            max_tokens=resolve_max_tokens("generate_questions", current_user.preferences),
+            json_object=True, reasoning_effort="low",
         )
-        db.add(guidance)
-        db.commit()
-        return _guidance_to_response(guidance)
 
-    raw, attempts = await call_ai_with_retry(
-        list(filled.messages),
-        max_tokens=resolve_max_tokens("generate_questions", current_user.preferences),
-        json_object=True,
-        reasoning_effort="low",  # 生成问题保留轻度思考，减少 reasoning 对预算的占用
-    )
-    latency_ms = int((time.time() - start_time) * 1000)
-
-    if not raw:
-        fb = get_fallback_question()
-        guidance = ThinkGuidance(
-            id=str(uuid.uuid4()),
-            record_id=record.id,
-            user_id=current_user.id,
-            questions=[{"text": fb["question"], "style": "perspective"}],
-            harness_score=0.3,
-            status="pending",
-        )
-        db.add(guidance)
-        db.commit()
-        return _guidance_to_response(guidance)
-
-    # Harness 评估
-    keywords = _extract_keywords([{"content": record.content}])
-    # 防连续重复生成：取该用户最近 3 次引导的问题文本参与去重判定，
-    # 此前传空数组导致 is_duplicate 恒为 True，去重惩罚从未生效
+    parsed = validate_output(raw, QuestionsOutput)
     recent_guidances = (
         db.query(ThinkGuidance)
         .filter(ThinkGuidance.user_id == current_user.id)
-        .order_by(ThinkGuidance.created_at.desc())
-        .limit(3)
-        .all()
+        .order_by(ThinkGuidance.created_at.desc()).limit(3).all()
     )
-    recent_questions = [
-        q.get("text", "")
-        for g in recent_guidances
-        for q in (g.questions or [])
-    ]
-    recent_questions = [t for t in recent_questions if t]
-    eval_result = evaluate_generate_question(raw, keywords, recent_questions)
-
-    parsed = extract_json(raw)
-    if parsed and parsed.get("main_question"):
-        mq = parsed["main_question"]
-        questions = [{"text": mq["text"], "style": mq.get("style", "explore")}]
-        for eq in parsed.get("extended_questions", []):
-            questions.append({"text": eq["text"], "style": eq.get("style", "connect")})
+    recent_questions = [q.get("text", "") for g in recent_guidances for q in (g.questions or [])]
+    eval_result = evaluate_generate_question(
+        raw, _extract_keywords([{"content": record.content}]), recent_questions,
+    ) if parsed else EvaluationResult()
+    accepted = parsed is not None and eval_result.level == "white"
+    if accepted:
+        questions = [parsed["main_question"], *parsed["extended_questions"]]
         score = eval_result.score
-    elif is_json_truncated(raw):
-        # JSON 截断 → 尝试部分提取
-        partial = _try_repair_truncated_json(raw)
-        if partial and partial.get("main_question"):
-            mq = partial["main_question"]
-            questions = [{"text": mq.get("text", raw[:80]), "style": mq.get("style", "explore")}]
-        else:
-            questions = [{"text": _extract_plain_text(raw), "style": "explore"}]
-        score = 0.5
     else:
-        questions = [{"text": _extract_plain_text(raw), "style": "explore"}]
-        score = 0.3
-
-    # Harness 降级：低分时使用兜底问题
-    if eval_result.level == "black" and score < 0.4:
-        import sentry_sdk
-        sentry_sdk.capture_message(
-            f"[AI] 生成问题走兜底（score={score:.2f}）", level="warning"
-        )  # 兜底率指标（未配置 DSN 时为 no-op）
         fb = get_fallback_question()
         questions = [{"text": fb["question"], "style": "perspective"}]
         score = 0.3
+    guard_record(db, record_id, user_id, record_revision,
+                 generation=("guidance_generation", generation))
 
     guidance = ThinkGuidance(
         id=str(uuid.uuid4()),
-        record_id=record.id,
-        user_id=current_user.id,
+        record_id=record_id,
+        user_id=user_id,
         questions=questions,
         harness_score=score,
         status="pending",
     )
     db.add(guidance)
-    db.commit()
+    save_outcome(
+        db, user_id, "generate", filled, start_time, attempts,
+        evaluation=eval_result, accepted=accepted, fallback=not accepted,
+        error=None if accepted else ("AI output rejected" if raw else "AI unavailable"),
+    )
     db.refresh(guidance)
 
     return _guidance_to_response(guidance)
@@ -220,11 +176,18 @@ async def analyze_answer_v3(
     if not guidance:
         raise HTTPException(status_code=404, detail="思考引导不存在")
 
-    record = db.query(Record).filter(Record.id == guidance.record_id).first()
+    record = db.query(Record).filter(
+        Record.id == guidance.record_id,
+        Record.user_id == current_user.id,
+        Record.is_deleted == False,
+    ).first()
     if not record:
         raise HTTPException(status_code=404, detail="关联记录不存在")
 
-    questions = guidance.questions or []
+    record_id, user_id = record.id, current_user.id
+    record_revision, guidance_revision = record.revision, guidance.revision
+    guidance_id = guidance.id
+    questions = deepcopy(guidance.questions or [])
     sensitive_words = get_sensitive_words(current_user)
     # 已答问题列表（按题序）
     all_qa = []
@@ -268,10 +231,11 @@ async def analyze_answer_v3(
         related_records = (
             db.query(Record)
             .filter(Record.user_id == current_user.id, Record.is_deleted == False, Record.id != record.id)
-            .order_by(Record.record_date.asc())
+            .order_by(Record.record_date.desc(), Record.created_at.desc(), Record.id.desc())
             .limit(5)
             .all()
         )
+        related_records.reverse()
         if related_records:
             related_context = "\n\n---\n\n".join(
                 f"[{r.record_date or '未知日期'} {r.created_at.strftime('%H:%M') if r.created_at else ''}] {anonymize_text(r.content, sensitive_words)[:200]}" for r in related_records
@@ -284,7 +248,7 @@ async def analyze_answer_v3(
     if ctx.should_abort:
         raise HTTPException(status_code=429, detail=ctx.abort_reason)
 
-    start_time = time.time()
+    start_time = time.monotonic()
     user_profile = _format_user_profile_for_prompt(current_user.memory)
     record_context = await get_record_context(record, db, sensitive_words)
     filled = fill_template("analyze_answer", {
@@ -307,58 +271,43 @@ async def analyze_answer_v3(
         current_user.preferences,
     )
     raw, attempts = await call_ai_with_retry(
-        list(filled.messages),
+        anonymize_messages(filled.messages, sensitive_words),
         max_tokens=max_tok,
         json_object=True,
         disable_thinking=(body.action == "follow_up"),
     )
-    if not raw:
-        raise HTTPException(status_code=500, detail="AI 调用失败")
-
-    parsed = extract_json(raw)
+    parsed = validate_output(raw, FollowUpOutput if body.action == "follow_up" else SummaryOutput)
+    save_outcome(
+        db, current_user.id, body.action, filled, start_time, attempts,
+        accepted=parsed is not None,
+        commit=parsed is None,
+        error=None if parsed else ("AI output rejected" if raw else "AI unavailable"),
+    )
+    if parsed is None:
+        raise HTTPException(status_code=502, detail="AI 返回内容未通过校验，请重试")
 
     if body.action == "follow_up":
-        follow_up_text = ""
-        if parsed and parsed.get("content"):
-            follow_up_text = parsed["content"].get("text", raw.strip())
-        elif is_json_truncated(raw):
-            partial = _try_repair_truncated_json(raw)
-            if partial and partial.get("content") and isinstance(partial["content"], dict):
-                follow_up_text = partial["content"].get("text", _extract_plain_text(raw))
-            else:
-                follow_up_text = _extract_plain_text(raw)
-        else:
-            follow_up_text = _extract_plain_text(raw)
+        follow_up_text = parsed["content"]["text"]
 
         # 单问句校验：追问只保留第一个完整问句，防止一次输出多个问题
         raw_follow_up = follow_up_text
         follow_up_text = extract_first_question(follow_up_text)
         if follow_up_text != raw_follow_up:
-            print(f"[AI] follow_up 多问句截断: {raw_follow_up[:80]}... → {follow_up_text[:80]}")
+            print("[AI] follow_up 多问句已截断")
 
         # 追问存入 target_idx 对应的问题
         if target_idx >= 0 and target_idx < len(questions):
             questions[target_idx]["follow_up"] = follow_up_text
 
-        guidance.questions = questions
-        flag_modified(guidance, "questions")
-        guidance.status = "answered"
+        guard_record(db, record_id, user_id, record_revision)
+        update_guidance(db, guidance_id, user_id, guidance_revision,
+                        {"questions": questions, "status": "answered"})
         db.commit()
 
         return {"success": True, "action": "follow_up", "content": follow_up_text}
 
     elif body.action == "summarize":
-        if parsed and parsed.get("content"):
-            summary = parsed["content"]
-        elif is_json_truncated(raw):
-            # JSON 截断 → 尝试部分提取
-            partial = _try_repair_truncated_json(raw)
-            if partial and partial.get("content") and isinstance(partial["content"], dict):
-                summary = partial["content"]
-            else:
-                summary = {"mirror": _extract_plain_text(raw), "blind_spot": "", "thread": ""}
-        else:
-            summary = {"mirror": _extract_plain_text(raw), "blind_spot": "", "thread": ""}
+        summary = parsed["content"]
 
         # 思想共鸣规范化：剥书名号/剥离 thinker 中的书名/缺省 is_verbatim=false
         if summary.get("thinker_echo"):
@@ -374,9 +323,9 @@ async def analyze_answer_v3(
                     print(f"[AI] summary_{key} 超长裁剪: {len(raw_text)}→{len(clipped)} 字")
                 summary[key] = clipped
 
-        guidance.insight_summary = summary
-        flag_modified(guidance, "insight_summary")
-        guidance.status = "summarized"
+        guard_record(db, record_id, user_id, record_revision)
+        update_guidance(db, guidance_id, user_id, guidance_revision,
+                        {"insight_summary": summary, "status": "summarized"})
         db.commit()
 
         return {"success": True, "action": "summarize", "content": summary}
@@ -429,6 +378,8 @@ def _format_user_profile_for_prompt(memory_str: str) -> str:
     except (json.JSONDecodeError, TypeError):
         return memory_str
 
+    if not isinstance(profile, dict):
+        return ""
     parts = []
     trait = profile.get("trait_description", "")
     if trait:
@@ -489,9 +440,8 @@ def list_hooks(current_user: User = Depends(get_current_user)):
 
 @router.post("/hooks/toggle")
 def toggle_hook(body: HookToggleRequest, current_user: User = Depends(get_current_user)):
-    """开关指定 Hook"""
-    pipeline.toggle_hook(body.name, body.enabled)
-    return {"name": body.name, "enabled": body.enabled}
+    """进程级保护不可由普通用户通过 API 修改。"""
+    raise HTTPException(status_code=403, detail="不允许通过用户接口修改全局保护配置")
 
 
 @router.get("/evaluations")

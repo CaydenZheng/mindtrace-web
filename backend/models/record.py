@@ -4,7 +4,7 @@ models/record.py — 思考记录模型
 """
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, DateTime, Text, Boolean, JSON
+from sqlalchemy import Column, String, DateTime, Text, Boolean, JSON, Integer
 from database import Base
 
 
@@ -13,6 +13,9 @@ class Record(Base):
 
     id = Column(String(64), primary_key=True, index=True, default=lambda: str(uuid.uuid4()))
     user_id = Column(String(64), nullable=False, index=True)
+    revision = Column(Integer, nullable=False, default=0, server_default="0")
+    guidance_generation = Column(Integer, nullable=False, default=0, server_default="0")
+    echo_generation = Column(Integer, nullable=False, default=0, server_default="0")
     title = Column(String(200), default="")
     content = Column(Text, nullable=False)
     record_date = Column(String(20), default="")  # YYYY-MM-DD，记录归属日期

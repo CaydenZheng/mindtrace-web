@@ -3,6 +3,7 @@ routers/think_guidance.py — 思考引导记录 CRUD
 替代原 thinking.py
 """
 import uuid
+from copy import deepcopy
 from datetime import datetime, timezone
 from typing import List
 
@@ -16,6 +17,7 @@ from models.user import User
 from schemas.think_guidance import ThinkGuidanceOut, AnswerRequest, SummarizeRequest
 from middleware.auth import get_current_user
 from utils import fmt_datetime
+from concurrency import update_guidance
 
 router = APIRouter(prefix="/api/think-guidance", tags=["思考引导"])
 
@@ -85,14 +87,14 @@ def answer_question(
     if not guidance:
         raise HTTPException(status_code=404, detail="思考引导不存在")
 
-    questions = list(guidance.questions or [])
+    questions = deepcopy(guidance.questions or [])
     if body.question_index >= len(questions):
         raise HTTPException(status_code=400, detail="问题序号超出范围")
 
     questions[body.question_index]["answer"] = body.answer
-    guidance.questions = questions
-    flag_modified(guidance, "questions")
-    guidance.status = "answered"
+    questions[body.question_index].pop("follow_up", None)
+    update_guidance(db, guidance.id, current_user.id, guidance.revision,
+                    {"questions": questions, "insight_summary": None, "status": "answered"})
     db.commit()
     db.refresh(guidance)
     return _to_out(guidance)
@@ -114,7 +116,7 @@ def summarize_guidance(
     if not guidance:
         raise HTTPException(status_code=404, detail="思考引导不存在")
 
-    guidance.status = "summarized"
+    update_guidance(db, guidance.id, current_user.id, guidance.revision, {"status": "summarized"})
     db.commit()
     db.refresh(guidance)
     return _to_out(guidance)

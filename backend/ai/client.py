@@ -2,7 +2,9 @@
 ai/client.py — DeepSeek API 客户端
 call_ai(messages) -> str，含重试逻辑
 """
+import asyncio
 import logging
+import time
 from typing import Optional, Tuple
 import httpx
 import sentry_sdk
@@ -11,6 +13,7 @@ from config import AI_API_KEY, AI_BASE_URL, AI_MODEL
 logger = logging.getLogger("mindtrace.ai")  # AI 调用统一日志
 
 MAX_RETRIES = 2
+AI_CALL_TIMEOUT_SECONDS = 120.0  # Includes retries and thinking-mode fallback.
 
 
 class AINotConfiguredError(Exception):
@@ -31,6 +34,7 @@ async def _post_chat(url: str, payload: dict) -> dict:
             },
             json=payload,
         )
+        response.raise_for_status()
         return response.json()
 
 
@@ -80,7 +84,7 @@ async def call_ai(messages: list, max_tokens: int = 1024, json_object: bool = Fa
         data = await _post_chat(url, payload)
 
         if data.get("error") or not data.get("choices"):
-            logger.error("[AI] 接口报错: %s", data)
+            logger.error("[AI] 接口返回错误或缺少 choices")
             return None
 
         message = data["choices"][0]["message"]
@@ -93,7 +97,7 @@ async def call_ai(messages: list, max_tokens: int = 1024, json_object: bool = Fa
             payload["thinking"] = {"type": "disabled"}
             data = await _post_chat(url, payload)
             if data.get("error") or not data.get("choices"):
-                logger.error("[AI] 降级重试接口报错: %s", data)
+                logger.error("[AI] 降级重试返回错误或缺少 choices")
                 return None
             content = (data["choices"][0]["message"].get("content") or "").strip()
             if not content:
@@ -102,15 +106,15 @@ async def call_ai(messages: list, max_tokens: int = 1024, json_object: bool = Fa
 
         return content
     except Exception as e:
-        logger.error("[AI] 调用失败: %s", e)
+        logger.error("[AI] 调用失败: %s", type(e).__name__)
         return None
 
 
 async def call_ai_with_retry(messages: list, max_tokens: int = 1024, json_object: bool = False, disable_thinking: bool = False, reasoning_effort: str = "high") -> Tuple[Optional[str], int]:
     """
     带重试的 AI 调用
-    首次失败 → 重试时添加"请严格按 JSON 格式返回"的提示
-    返回 (content, attempts)
+    首次失败 → 按 json_object 区分 JSON 与纯文本输出契约
+    返回 (content, retries)，总等待时间包含所有重试和思考降级。
     
     Args:
         messages: 对话消息列表
@@ -119,24 +123,35 @@ async def call_ai_with_retry(messages: list, max_tokens: int = 1024, json_object
         disable_thinking: 是否关闭思考模式（透传给 call_ai）
         reasoning_effort: 思考强度 low/high/max（透传给 call_ai）
     """
+    request_messages = [dict(message) for message in messages]
+    deadline = time.monotonic() + AI_CALL_TIMEOUT_SECONDS
     for attempt in range(MAX_RETRIES + 1):
-        result = await call_ai(list(messages), max_tokens=max_tokens, json_object=json_object, disable_thinking=disable_thinking, reasoning_effort=reasoning_effort)  # 拷贝避免累积
+        try:
+            result = await asyncio.wait_for(
+                call_ai(request_messages, max_tokens=max_tokens, json_object=json_object,
+                        disable_thinking=disable_thinking, reasoning_effort=reasoning_effort),
+                timeout=max(0.0, deadline - time.monotonic()),
+            )
+        except asyncio.TimeoutError:
+            logger.warning("[AI] 调用超出总时间预算")
+            break
         if result:
             return result, attempt
 
         if attempt < MAX_RETRIES:
             logger.warning("[AI] 重试 %d/%d", attempt + 1, MAX_RETRIES)
-            messages.append({
+            request_messages.append({
                 "role": "user",
-                "content": "请严格按照 JSON 格式返回，不要加任何额外文字。",
+                "content": ("请严格按照 JSON 格式返回，不要加任何额外文字。" if json_object
+                            else "请按原任务要求返回纯文本，不要使用 JSON 或代码块包装。"),
             })
 
     # 最终失败：Sentry 上报（未配置 DSN 时为 no-op）——AI 故障可观测的关键信号
     sentry_sdk.capture_message(
-        f"[AI] 调用最终失败（{len(messages)} msgs，{MAX_RETRIES + 1} 次尝试）",
+        f"[AI] 调用最终失败（{len(messages)} msgs，{attempt + 1} 次尝试）",
         level="error",
     )
-    return None, MAX_RETRIES
+    return None, attempt
 
 
 # ============================================================

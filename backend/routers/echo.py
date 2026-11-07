@@ -2,6 +2,7 @@
 routers/echo.py — 回响功能路由
 """
 import json
+import time
 import re
 import uuid
 from datetime import datetime, timezone
@@ -11,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
+from concurrency import guard_record
 from database import get_db
 from models.echo import Echo
 from models.record import Record
@@ -20,7 +22,7 @@ from middleware.auth import get_current_user
 from utils import fmt_datetime
 from ai.client import call_ai_with_retry, TOKENS_ECHO, TOKENS_KEYWORDS, resolve_max_tokens
 from ai.context import get_record_context
-from ai.anonymize import anonymize_text, get_sensitive_words
+from ai.anonymize import anonymize_text, get_sensitive_words, anonymize_messages
 from ai.harness import (
     extract_json,
     is_json_truncated,
@@ -32,6 +34,8 @@ from ai.harness import (
 from ai.prompts.registry import fill_template
 from ai.hooks import HookContext, create_default_pipeline
 from ai.tones import get_tone_instruction
+from ai.output import validate_output, EchoOutput
+from ai.telemetry import save_outcome
 
 # 回响端点独立 Hook 管线（echo 与 generate/analyze 限流分桶）
 _echo_pipeline = create_default_pipeline()
@@ -122,6 +126,8 @@ async def generate_echo(
     if not record:
         raise HTTPException(status_code=404, detail="记录不存在")
 
+    user_id, record_revision, generation = current_user.id, record.revision, record.echo_generation
+
     # Hook 前置检查：回响端点补齐限流与内容长度保护
     ctx = HookContext(user_id=current_user.id, request_type="echo")
     ctx.metadata["records"] = [{"content": record.content}]
@@ -129,6 +135,7 @@ async def generate_echo(
     if ctx.should_abort:
         raise HTTPException(status_code=429, detail=ctx.abort_reason)
 
+    started = time.monotonic()
     # 2. 提取当前记录的关键词（如果还没有）；AI 失败则规则提取兑底
     keywords = record.keywords or []
     extraction_failed = False
@@ -148,6 +155,7 @@ async def generate_echo(
             Record.is_deleted == False,
             Record.id != record.id,
         ).count()
+        theme = (record.keywords or keywords or ["这些主题"])[0]
         if extraction_failed:
             message = "暂时无法分析记录内容，请稍后重试。"
         else:
@@ -159,7 +167,9 @@ async def generate_echo(
         return {"empty": True, "message": message, "scanned": scanned, "theme": theme}
 
     # 5. 格式化相关记录
+    related_records.sort(key=lambda r: (r.record_date or "", r.created_at, r.id))
     related_text = _format_related_records(related_records, sensitive_words)
+    history_ids = [r.id for r in related_records]
 
     # 6. 调用 AI 生成回响（使用更大 max_tokens 避免截断）
     record_context = await get_record_context(record, db, sensitive_words)
@@ -172,44 +182,31 @@ async def generate_echo(
     if not filled:
         raise HTTPException(status_code=500, detail="回响模板未找到")
 
-    raw, attempts = await call_ai_with_retry(list(filled.messages), max_tokens=resolve_max_tokens("echo", current_user.preferences), json_object=True)
-    if not raw:
-        raise HTTPException(status_code=500, detail="AI 调用失败")
+    raw, attempts = await call_ai_with_retry(anonymize_messages(filled.messages, sensitive_words), max_tokens=resolve_max_tokens("echo", current_user.preferences), json_object=True)
+    parsed = validate_output(raw, EchoOutput)
+    if parsed is not None and parsed["selected_indices"] and not parsed["connection"].strip():
+        parsed = None
+    save_outcome(db, current_user.id, "echo", filled, started, attempts,
+                 accepted=parsed is not None,
+                 commit=parsed is None,
+                 error=None if parsed else ("AI output rejected" if raw else "AI unavailable"))
+    if parsed is None:
+        raise HTTPException(status_code=502, detail="AI 返回内容未通过校验，请重试")
+    echo_content = parsed["connection"]
+    thinker_quote = parsed["thinker_echo"]
+    history_snippets = parsed["history_snippets"]
+    # Deduplicate and discard invalid indices; never retain unselected candidates.
+    selected_indices = list(dict.fromkeys(i for i in parsed["selected_indices"] if 1 <= i <= len(related_records)))
 
-    # 7. 解析 AI 输出（含截断检测和部分提取）
-    parsed = extract_json(raw)
-    if parsed:
-        echo_content = parsed.get("connection", "")
-        thinker_quote = parsed.get("thinker_echo")
-        history_snippets = parsed.get("history_snippets")
-        selected_indices = parsed.get("selected_indices")
-    elif is_json_truncated(raw):
-        # JSON 被截断 → 尝试提取已完成的部分字段
-        partial = _try_repair_truncated_json(raw)
-        echo_content = partial.get("connection", "") if partial else _extract_plain_text(raw)
-        thinker_quote = partial.get("thinker_echo") if partial else None
-        history_snippets = None  # 嵌套数组无法部分修复，走降级
-        selected_indices = None
-    else:
-        echo_content = _extract_plain_text(raw)
-        thinker_quote = None
-        history_snippets = None
-        selected_indices = None
+    # Publish under the main record version and generation guard.
+    guard_record(db, record_id, user_id, record_revision,
+                 generation=("echo_generation", generation))
 
-    # 7.1 AI 语义筛选：按 selected_indices 过滤候选，只保留真正相关的
-    if isinstance(selected_indices, list) and selected_indices:
-        filtered = []
-        for idx in selected_indices:
-            try:
-                pos = int(idx) - 1  # 编号 1-based
-                if 0 <= pos < len(related_records):
-                    filtered.append(related_records[pos])
-            except (ValueError, TypeError):
-                continue
-        if filtered:
-            related_records = filtered
+    # 7.1 AI 语义筛选：关联列表只保留选中项。
+    selected_record_ids = [history_ids[i - 1] for i in selected_indices]
     # selected_indices 为空数组（AI 认为都不相关）→ 空态
-    elif isinstance(selected_indices, list) and not selected_indices:
+    if not selected_indices:
+        db.commit()
         scanned = db.query(Record).filter(
             Record.user_id == current_user.id,
             Record.is_deleted == False,
@@ -249,13 +246,13 @@ async def generate_echo(
     # 8. 存储回响
     echo = Echo(
         id=str(uuid.uuid4()),
-        record_id=record.id,
-        user_id=current_user.id,
-        related_record_ids=[r.id for r in related_records],
+        record_id=record_id,
+        user_id=user_id,
+        related_record_ids=selected_record_ids,
         echo_content=echo_content,
         history_snippets=history_snippets,
         thinker_quote=thinker_quote,
-        harness_score=0.7,
+        harness_score=1.0,  # 仅表示结构与安全校验通过，不代表语义质量
     )
     db.add(echo)
     db.commit()
@@ -275,15 +272,15 @@ async def _extract_and_save_keywords(record: Record, db: Session, sensitive_word
     - AI 失败 → 规则提取兑底 (关键词, True)；规则也失败 → ([], True)
     AI 调用使用脱敏文本（敏感词不出站）；规则提取为本地处理，用原文避免污染存库关键词。
     """
+    record_id, user_id, revision = record.id, record.user_id, record.revision
     filled = fill_template("extract_keywords", {"recordContent": anonymize_text(record.content, sensitive_words)})
     if filled:
-        raw, _ = await call_ai_with_retry(list(filled.messages), max_tokens=TOKENS_KEYWORDS, json_object=True, disable_thinking=True)
+        raw, _ = await call_ai_with_retry(anonymize_messages(filled.messages, sensitive_words), max_tokens=TOKENS_KEYWORDS, json_object=True, disable_thinking=True)
         if raw:
             parsed = extract_json(raw)
             keywords = parsed.get("keywords", []) if parsed else []
-            if keywords:
-                record.keywords = keywords
-                flag_modified(record, "keywords")
+            if isinstance(keywords, list) and keywords and all(isinstance(k, str) and k.strip() for k in keywords):
+                guard_record(db, record_id, user_id, revision, values={"keywords": keywords})
                 db.commit()
                 return keywords, False
 
@@ -292,8 +289,7 @@ async def _extract_and_save_keywords(record: Record, db: Session, sensitive_word
     rule_keywords = _extract_keywords([{"content": record.content}])
     rule_keywords = [k for k in rule_keywords if k not in _STOPWORDS and len(k) >= 2][:8]
     if rule_keywords:
-        record.keywords = rule_keywords
-        flag_modified(record, "keywords")
+        guard_record(db, record_id, user_id, revision, values={"keywords": rule_keywords})
         db.commit()
         return rule_keywords, True
     return [], True
@@ -377,7 +373,7 @@ def _match_related_records(
 def _format_related_records(records: List[Record], sensitive_words=None) -> str:
     """格式化历史记录为 AI 输入（含精确时间，按时间正序）"""
     # 按 record_date 正序排列（最早在前），方便 LLM 理解时间演变
-    sorted_records = sorted(records, key=lambda r: r.record_date or "")
+    sorted_records = records  # 调用方统一排序；编号与解析必须使用同一个列表
     lines = []
     for i, r in enumerate(sorted_records):
         date_str = r.record_date or ""
@@ -417,6 +413,8 @@ def _format_user_profile_for_prompt(memory_str: str) -> str:
     except (json.JSONDecodeError, TypeError):
         return memory_str
     
+    if not isinstance(profile, dict):
+        return ""
     parts = []
     trait = profile.get("trait_description", "")
     if trait:

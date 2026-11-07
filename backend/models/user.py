@@ -2,7 +2,7 @@
 models/user.py — 用户模型
 """
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, DateTime, Boolean, Text, JSON
+from sqlalchemy import Column, String, DateTime, Boolean, Text, JSON, Integer
 from database import Base
 
 
@@ -10,6 +10,7 @@ class User(Base):
     __tablename__ = "users"
 
     id = Column(String(64), primary_key=True, index=True)
+    data_revision = Column(Integer, nullable=False, default=0, server_default="0")
     username = Column(String(50), unique=True, nullable=False, index=True)
     hashed_password = Column(String(128), nullable=False)
     nickname = Column(String(100), default="")

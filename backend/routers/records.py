@@ -8,16 +8,18 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status, Query, BackgroundTasks, Response
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 
 from database import get_db
 from models.record import Record
 from models.think_guidance import ThinkGuidance
-from models.echo import Echo
 from models.user import User
 from schemas.record import RecordCreate, RecordUpdate, RecordOut
 from middleware.auth import get_current_user
 from utils import fmt_datetime
 from routers.profile import refresh_profile_background
+from concurrency import guard_record, bump_user_revision
+from models.echo import Echo
 
 router = APIRouter(prefix="/api/records", tags=["记录"])
 
@@ -56,6 +58,7 @@ def _guidance_id_set(db: Session, user_id: str, record_ids: List[str]) -> set:
 @router.get("", response_model=List[RecordOut])
 def list_records(
     search: Optional[str] = Query(None, description="搜索关键词"),
+    record_date: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
     limit: Optional[int] = Query(None, ge=1, le=200, description="每页数量；不传则返回全部（兼容旧客户端）"),
     offset: int = Query(0, ge=0, description="偏移量"),
     response: Response = None,
@@ -72,6 +75,8 @@ def list_records(
     )
     if search:
         query = query.filter(Record.content.contains(search))
+    if record_date:
+        query = query.filter(Record.record_date == record_date)
 
     order = (Record.record_date.desc(), Record.created_at.desc())
     if limit is not None:
@@ -82,6 +87,20 @@ def list_records(
 
     guidance_ids = _guidance_id_set(db, current_user.id, [r.id for r in records])
     return [_to_out(r, r.id in guidance_ids) for r in records]
+
+
+@router.get("/calendar")
+def calendar_counts(
+    month: str = Query(..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Month counts are independent of timeline pagination; no diary text is loaded."""
+    rows = db.query(Record.record_date, func.count(Record.id)).filter(
+        Record.user_id == current_user.id, Record.is_deleted == False,
+        Record.record_date.startswith(month + "-"),
+    ).group_by(Record.record_date).all()
+    return dict(rows)
 
 
 @router.get("/on-this-day", response_model=List[RecordOut])
@@ -135,6 +154,7 @@ def create_record(
         updated_at=now,
     )
     db.add(record)
+    bump_user_revision(db, current_user.id)
     db.commit()
 
     # 每 10 条记录静默刷新画像（后台任务，独立 session，异常静默）
@@ -217,6 +237,9 @@ def update_record(
     if not record:
         raise HTTPException(status_code=404, detail="记录不存在")
 
+    guard_record(db, record.id, current_user.id, record.revision,
+                 values={"revision": Record.revision + 1})
+    bump_user_revision(db, current_user.id)
     if body.title is not None:
         record.title = body.title
     content_changed = body.content is not None and body.content != record.content
@@ -226,20 +249,17 @@ def update_record(
         record.record_date = body.record_date
     record.updated_at = datetime.now(timezone.utc)
 
-    # 内容变化 → 回响自动失效（回响一次定终身，编辑后失效）
-    # 同时清空关键词与概述缓存（均为基于旧内容的派生数据）
+    # 正文变化同时清空关键词与概述缓存。
     if content_changed:
         record.keywords = []
         record.ai_summary = None
         db.query(Echo).filter(Echo.record_id == record_id).delete()
 
-    db.commit()
-
     # 如果要求清空关联数据
     if clear_guidance:
         db.query(ThinkGuidance).filter(ThinkGuidance.record_id == record_id).delete()
         db.query(Echo).filter(Echo.record_id == record_id).delete()
-        db.commit()
+    db.commit()
 
     db.refresh(record)
     return _to_out(record)
@@ -261,6 +281,8 @@ def delete_record(
         raise HTTPException(status_code=404, detail="记录不存在")
 
     # 级联清理关联数据，避免孤儿残留
+    guard_record(db, record.id, current_user.id, record.revision)
+    bump_user_revision(db, current_user.id)
     db.query(Echo).filter(Echo.record_id == record_id).delete()
     db.query(ThinkGuidance).filter(ThinkGuidance.record_id == record_id).delete()
     db.delete(record)

@@ -81,14 +81,16 @@ def extract_json(raw: str) -> Optional[dict]:
         return None
     # 情况 1: 整个字符串就是 JSON
     try:
-        return json.loads(raw.strip())
+        parsed = json.loads(raw.strip())
+        return parsed if isinstance(parsed, dict) else None
     except json.JSONDecodeError:
         pass
     # 情况 2: JSON 被包裹在代码块中
     match = re.search(r'```(?:json)?\s*([\s\S]*?)```', raw)
     if match:
         try:
-            return json.loads(match.group(1).strip())
+            parsed = json.loads(match.group(1).strip())
+            return parsed if isinstance(parsed, dict) else None
         except json.JSONDecodeError:
             pass
     # 情况 3: JSON 在文本中间
@@ -328,10 +330,11 @@ def evaluate_generate_question(
         if isinstance(mq, dict) and isinstance(mq.get("text"), str) and mq["text"].strip():
             # v3 格式：main_question + extended_questions
             questions_text.append(mq["text"].strip())
-            for eq in (parsed.get("extended_questions") or []):
+            extensions = parsed.get("extended_questions") or []
+            for eq in (extensions if isinstance(extensions, list) else []):
                 if isinstance(eq, dict) and isinstance(eq.get("text"), str) and eq["text"].strip():
                     questions_text.append(eq["text"].strip())
-            focus_topic = parsed.get("focus_topic") or ""
+            focus_topic = parsed.get("focus_topic") if isinstance(parsed.get("focus_topic"), str) else ""
             format_valid = True
         elif isinstance(parsed.get("question"), str) and parsed["question"].strip():
             # v1 格式（旧端点 /generate 使用）

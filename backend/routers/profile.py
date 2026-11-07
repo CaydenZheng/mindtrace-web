@@ -6,6 +6,7 @@ POST /api/profile/refresh — 触发 AI 画像刷新
 refresh_profile_background 供 records 后台任务静默调用
 """
 import json
+import time
 from datetime import datetime
 from typing import Optional
 
@@ -14,22 +15,28 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
+from concurrency import update_memory
 from database import get_db, SessionLocal
 from models.user import User
 from models.record import Record
 from middleware.auth import get_current_user
 from ai.client import call_ai_with_retry, TOKENS_PROFILE, resolve_max_tokens
 from ai.harness import extract_json, is_json_truncated, _try_repair_truncated_json
-from ai.anonymize import anonymize_text, get_sensitive_words
+from ai.anonymize import anonymize_text, get_sensitive_words, anonymize_messages
 from ai.prompts.registry import fill_template
 from ai.tones import get_tone_instruction
+from ai.output import validate_output, ProfileOutput, MentalModel
+from ai.telemetry import save_outcome
+from ai.hooks import RateLimitHook, HookContext
+
+_profile_limiter = RateLimitHook()
 
 router = APIRouter(prefix="/api/profile", tags=["用户画像"])
 
 
 class ProfileUpdate(BaseModel):
     trait_description: Optional[str] = Field(None, description="特质描述")
-    mental_model: Optional[dict] = Field(None, description="思维模型")
+    mental_model: Optional[MentalModel] = Field(None, description="思维模型")
 
 
 class ProfileOut(BaseModel):
@@ -44,7 +51,8 @@ def _parse_memory(memory_str: str) -> dict:
     if not memory_str:
         return {"trait_description": "", "mental_model": None}
     try:
-        return json.loads(memory_str)
+        parsed = json.loads(memory_str)
+        return parsed if isinstance(parsed, dict) else {"trait_description": "", "mental_model": None}
     except (json.JSONDecodeError, TypeError):
         return {"trait_description": memory_str, "mental_model": None}
 
@@ -83,12 +91,12 @@ def update_profile(
     if body.trait_description is not None:
         profile["trait_description"] = body.trait_description
     if body.mental_model is not None:
-        profile["mental_model"] = body.mental_model
+        profile["mental_model"] = body.mental_model.model_dump()
 
     profile["last_updated"] = datetime.now().isoformat()
 
-    current_user.memory = json.dumps(profile, ensure_ascii=False)
-    flag_modified(current_user, "memory")
+    update_memory(db, current_user.id, current_user.data_revision,
+                  json.dumps(profile, ensure_ascii=False))
     db.commit()
 
     record_count = db.query(Record).filter(
@@ -125,15 +133,22 @@ async def _refresh_profile_logic(db: Session, user: User) -> tuple:
     返回 (trait_desc, mental_model, record_count)。
     记录不足抛 HTTPException(400)；AI 失败抛 HTTPException(500)。
     """
+    ctx = await _profile_limiter.execute(HookContext(user_id=user.id, request_type="profile"))
+    if ctx.should_abort:
+        raise HTTPException(status_code=429, detail=ctx.abort_reason)
+    user_id, data_revision = user.id, user.data_revision
+    started = time.monotonic()
+    count = db.query(Record).filter(Record.user_id == user.id, Record.is_deleted == False).count()
     # 获取最近记录（按时间正序：最早在前，最新在后，方便 LLM 理解成长轨迹）
     records = (
         db.query(Record)
         .filter(Record.user_id == user.id, Record.is_deleted == False)
-        .order_by(Record.record_date.asc())
+        .order_by(Record.record_date.desc(), Record.created_at.desc(), Record.id.desc())
         .limit(20)
         .all()
     )
 
+    records.reverse()
     if len(records) < 3:
         raise HTTPException(
             status_code=400,
@@ -158,21 +173,16 @@ async def _refresh_profile_logic(db: Session, user: User) -> tuple:
     if not filled:
         raise HTTPException(status_code=500, detail="画像模板未找到")
 
-    raw, _ = await call_ai_with_retry(list(filled.messages), max_tokens=resolve_max_tokens("profile", user.preferences), json_object=True)
-    if not raw:
-        raise HTTPException(status_code=500, detail="AI 调用失败")
-
-    parsed = extract_json(raw)
-    if parsed:
-        trait_desc = parsed.get("trait_description", "")
-        mental_model = parsed.get("mental_model")
-    elif is_json_truncated(raw):
-        partial = _try_repair_truncated_json(raw)
-        trait_desc = partial.get("trait_description", _extract_plain_text(raw)) if partial else _extract_plain_text(raw)
-        mental_model = partial.get("mental_model") if partial else None
-    else:
-        trait_desc = _extract_plain_text(raw)
-        mental_model = None
+    raw, attempts = await call_ai_with_retry(anonymize_messages(filled.messages, sensitive_words), max_tokens=resolve_max_tokens("profile", user.preferences), json_object=True)
+    parsed = validate_output(raw, ProfileOutput)
+    save_outcome(db, user.id, "profile", filled, started, attempts,
+                 accepted=parsed is not None,
+                 commit=parsed is None,
+                 error=None if parsed else ("AI output rejected" if raw else "AI unavailable"))
+    if parsed is None:
+        raise HTTPException(status_code=502, detail="AI 返回内容未通过校验，已保留原画像")
+    trait_desc = parsed["trait_description"]
+    mental_model = parsed["mental_model"]
 
     # 保存
     profile_data = {
@@ -180,11 +190,10 @@ async def _refresh_profile_logic(db: Session, user: User) -> tuple:
         "mental_model": mental_model,
         "last_updated": datetime.now().isoformat(),
     }
-    user.memory = json.dumps(profile_data, ensure_ascii=False)
-    flag_modified(user, "memory")
+    update_memory(db, user_id, data_revision, json.dumps(profile_data, ensure_ascii=False))
     db.commit()
 
-    return trait_desc, mental_model, len(records)
+    return trait_desc, mental_model, count
 
 
 async def refresh_profile_background(user_id: str):
@@ -230,6 +239,8 @@ def _format_profile_for_prompt(memory_str: str) -> str:
         profile = json.loads(memory_str)
     except (json.JSONDecodeError, TypeError):
         return memory_str
+    if not isinstance(profile, dict):
+        return ""
     parts = []
     trait = profile.get("trait_description", "")
     if trait:

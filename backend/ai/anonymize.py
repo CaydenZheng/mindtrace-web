@@ -53,4 +53,11 @@ def anonymize_text(text: str, words: Optional[List[str]]) -> str:
 def get_sensitive_words(user) -> List[str]:
     """从用户 preferences 读取规范化后的敏感词列表（各路由统一入口）"""
     prefs = user.preferences or {}
+    if prefs.get("anonymize") is not True:
+        return []
     return normalize_words(prefs.get("sensitive_words", []))
+
+
+def anonymize_messages(messages: list, words: Optional[List[str]]) -> list:
+    """Final outbound pass, including answers, profiles and cached summaries."""
+    return [{**m, "content": anonymize_text(m.get("content", ""), words)} for m in messages]

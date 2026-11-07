@@ -4,7 +4,7 @@ models/think_guidance.py — 思考引导记录模型
 """
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, DateTime, Text, Float, JSON
+from sqlalchemy import Column, String, DateTime, Text, Float, JSON, Integer
 from database import Base
 
 
@@ -14,6 +14,7 @@ class ThinkGuidance(Base):
     id = Column(String(64), primary_key=True, index=True, default=lambda: str(uuid.uuid4()))
     record_id = Column(String(64), nullable=False, index=True)
     user_id = Column(String(64), nullable=False, index=True)
+    revision = Column(Integer, nullable=False, default=0, server_default="0")
     # questions: [{"text": "问题", "style": "explore|connect|challenge|perspective", "answer": "用户回答", "follow_up": "追问内容"}]
     questions = Column(JSON, default=list)
     # insight_summary: {"mirror": "", "blind_spot": "", "thread": ""}

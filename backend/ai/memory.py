@@ -4,10 +4,12 @@ ai/memory.py — 记忆压缩服务
 长期记忆：压缩为 50 字用户画像，存储在 User.memory 字段
 """
 from ai.prompts.registry import fill_template
-from ai.client import call_ai
+from ai.client import call_ai_with_retry
+from ai.anonymize import anonymize_messages
+from ai.safety import check_safety
 
 
-async def compress_memory(conversation_history: str) -> str:
+async def compress_memory(conversation_history: str, sensitive_words=None) -> str:
     """
     将对话历史压缩为 50 字以内的用户画像摘要
     """
@@ -17,10 +19,12 @@ async def compress_memory(conversation_history: str) -> str:
     if not filled:
         return ""
 
-    result = await call_ai(filled.messages)
-    if result:
-        # 截取前 100 字
-        return result.strip()[:100]
+    result, _ = await call_ai_with_retry(anonymize_messages(filled.messages, sensitive_words or []))
+    if isinstance(result, str):
+        text = result.strip()
+        if (0 < len(text) <= 50 and not text.startswith(("{", "[", "```", '"'))
+                and check_safety(text).safe):
+            return text
     return ""
 
 

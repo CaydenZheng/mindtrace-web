@@ -6,6 +6,7 @@ MindTrace FastAPI Backend — 主入口
 import logging
 
 from fastapi import FastAPI, Response
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -56,7 +57,7 @@ async def validation_exception_handler(request, exc: RequestValidationError):
         status_code=422,
         content={
             "detail": "请求参数校验失败",
-            "errors": exc.errors(),
+            "errors": jsonable_encoder(exc.errors()),
         },
     )
 
