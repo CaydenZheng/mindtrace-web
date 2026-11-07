@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
   PenLine,
@@ -39,13 +39,19 @@ export default function HomePage() {
   const [total, setTotal] = useState(0);
   const [calendarMonth, setCalendarMonth] = useState(new Date().getMonth());
   const [calendarYear, setCalendarYear] = useState(new Date().getFullYear());
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [dateRecords, setDateRecords] = useState<RecordItem[]>([]);
+  const [dateLoading, setDateLoading] = useState(false);
+  const [recordDateMap, setRecordDateMap] = useState<Record<string, number>>(
+    {},
+  );
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   // 是否还有更多（总数 > 已加载）
   const hasMore = records.length < total;
 
-  const loadMore = async () => {
-    if (loadingMore || loading || !hasMore) return;
+  const loadMore = useCallback(async () => {
+    if (selectedDate || loadingMore || loading || !hasMore) return;
     setLoadingMore(true);
     try {
       const page = await recordsApi.list<RecordItem[]>(
@@ -61,7 +67,7 @@ export default function HomePage() {
     } finally {
       setLoadingMore(false);
     }
-  };
+  }, [selectedDate, loadingMore, loading, hasMore, records.length]);
 
   // 滚动触底（sentinel 进入视口）→ 加载下一页
   useEffect(() => {
@@ -75,7 +81,7 @@ export default function HomePage() {
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [loading, hasMore, records.length]);
+  }, [loading, loadingMore, hasMore, records.length, selectedDate, loadMore]);
 
   useEffect(() => {
     (async () => {
@@ -98,21 +104,53 @@ export default function HomePage() {
     })();
   }, []);
 
-  // 按日期分组
+  useEffect(() => {
+    let active = true;
+    const month = `${calendarYear}-${String(calendarMonth + 1).padStart(2, "0")}`;
+    setRecordDateMap({});
+    recordsApi
+      .calendar(month)
+      .then((counts) => {
+        if (active) setRecordDateMap(counts);
+      })
+      .catch(() => {
+        if (active) showError("月历加载失败，请重试");
+      });
+    return () => {
+      active = false;
+    };
+  }, [calendarMonth, calendarYear]);
+
+  useEffect(() => {
+    let active = true;
+    setDateRecords([]);
+    if (!selectedDate) {
+      setDateLoading(false);
+      return;
+    }
+    setDateLoading(true);
+    recordsApi
+      .byDate(selectedDate)
+      .then((items) => {
+        if (active) setDateRecords(items);
+      })
+      .catch(() => {
+        if (active) showError("当日记录加载失败，请重试");
+      })
+      .finally(() => {
+        if (active) setDateLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedDate]);
+
   const groupedRecords: Record<string, RecordItem[]> = {};
-  records.forEach((r) => {
+  (selectedDate ? dateRecords : records).forEach((r) => {
     const date =
       r.record_date || new Date(r.created_at).toISOString().slice(0, 10);
     if (!groupedRecords[date]) groupedRecords[date] = [];
     groupedRecords[date].push(r);
-  });
-
-  // 构建当月有记录的日期集合，含记录数
-  const recordDateMap: Record<string, number> = {};
-  records.forEach((r) => {
-    const date =
-      r.record_date || new Date(r.created_at).toISOString().slice(0, 10);
-    recordDateMap[date] = (recordDateMap[date] || 0) + 1;
   });
 
   // 小月历
@@ -121,7 +159,6 @@ export default function HomePage() {
   const today = new Date().toLocaleDateString("sv-SE"); // YYYY-MM-DD 本地时区
   const weekDays = ["日", "一", "二", "三", "四", "五", "六"];
 
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [showCalendar, setShowCalendar] = useState(false);
   const calendarRef = useRef<HTMLDivElement>(null);
 
@@ -312,14 +349,6 @@ export default function HomePage() {
                           if (count > 0) {
                             setSelectedDate(dateStr);
                             setShowCalendar(false);
-                            const el = document.getElementById(
-                              `date-group-${dateStr}`,
-                            );
-                            if (el)
-                              el.scrollIntoView({
-                                behavior: "smooth",
-                                block: "start",
-                              });
                           }
                         }}
                         disabled={count === 0}
@@ -352,6 +381,14 @@ export default function HomePage() {
               </div>
             )}
           </div>
+          {selectedDate && (
+            <button
+              onClick={() => setSelectedDate(null)}
+              className="text-sm text-[var(--primary)]"
+            >
+              显示全部记录
+            </button>
+          )}
           {/* 那年今日 — 情感化独立区域 */}
           {onThisDay.length > 0 && (
             <div className="rounded-2xl bg-gradient-to-br from-amber-50/70 to-orange-50/30 border border-amber-200/25 p-5">
@@ -393,7 +430,7 @@ export default function HomePage() {
             {/* 时间线竖线 */}
             <div className="absolute left-[11px] top-0 bottom-0 w-px bg-[var(--timeline-color)]" />
 
-            {loading ? (
+            {loading || dateLoading ? (
               <div className="space-y-6">
                 {[1, 2, 3].map((i) => (
                   <div key={i} className="space-y-1">
@@ -411,7 +448,7 @@ export default function HomePage() {
                   <PenLine className="w-8 h-8 text-[var(--muted-foreground)]/25" />
                 </div>
                 <p className="text-[15px] text-[var(--foreground)]/60 font-medium">
-                  写下你的第一条思考
+                  {selectedDate ? "这一天没有记录" : "写下你的第一条思考"}
                 </p>
                 <p className="text-sm text-[var(--muted-foreground)]/60 mt-1.5">
                   AI 会在你写完后，帮你看见更多。
@@ -425,7 +462,7 @@ export default function HomePage() {
                   </p>
                   <p className="text-[13px] text-[var(--muted-foreground)]/40 leading-relaxed line-clamp-3">
                     今天终于想明白了一件事——焦虑不是因为我做得不够，而是总在担心还没有发生的事。AI
-                    问我："如果把焦虑的事写下来，你觉得有多少真的发生过？"那一刻我愣住了…
+                    问我：“如果把焦虑的事写下来，你觉得有多少真的发生过？”那一刻我愣住了…
                   </p>
                   <div className="flex items-center justify-between mt-3">
                     <span className="text-[10px] text-[var(--muted-foreground)]/30">
@@ -513,23 +550,25 @@ export default function HomePage() {
                     );
                   })}
                 {/* 无限滚动：触底哨兵 + 加载状态 */}
-                {!loading && Object.keys(groupedRecords).length > 0 && (
-                  <div ref={sentinelRef} className="py-6 text-center">
-                    {loadingMore ? (
-                      <span className="text-[13px] text-[var(--muted-foreground)]/50 animate-pulse">
-                        加载中...
-                      </span>
-                    ) : !hasMore ? (
-                      <span className="text-[12px] text-[var(--muted-foreground)]/35">
-                        · 共 {total} 条记录，已经到底啦 ·
-                      </span>
-                    ) : (
-                      <span className="text-[13px] text-[var(--muted-foreground)]/40">
-                        向下滚动加载更多
-                      </span>
-                    )}
-                  </div>
-                )}
+                {!selectedDate &&
+                  !loading &&
+                  Object.keys(groupedRecords).length > 0 && (
+                    <div ref={sentinelRef} className="py-6 text-center">
+                      {loadingMore ? (
+                        <span className="text-[13px] text-[var(--muted-foreground)]/50 animate-pulse">
+                          加载中...
+                        </span>
+                      ) : !hasMore ? (
+                        <span className="text-[12px] text-[var(--muted-foreground)]/35">
+                          · 共 {total} 条记录，已经到底啦 ·
+                        </span>
+                      ) : (
+                        <span className="text-[13px] text-[var(--muted-foreground)]/40">
+                          向下滚动加载更多
+                        </span>
+                      )}
+                    </div>
+                  )}
               </div>
             )}
           </section>

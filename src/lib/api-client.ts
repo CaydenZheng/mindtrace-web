@@ -74,7 +74,10 @@ async function request<T>(
     const response = await fetch(url, config);
 
     // 401 → 自动跳登录
-    if (response.status === 401 || response.status === 403) {
+    if (
+      response.status === 401 ||
+      (response.status === 403 && path === "/api/auth/me")
+    ) {
       clearToken();
       // 仅浏览器环境跳转
       if (
@@ -91,16 +94,19 @@ async function request<T>(
       return undefined as T;
     }
 
+    if (!response.ok) {
+      const data = await response
+        .json()
+        .catch(() => ({ detail: "请求失败，请重试" }));
+      throw new ApiError(response.status, data);
+    }
+
     // 原始响应（非 JSON 内容，如 md/txt 导出）直接返回文本
     if (options?.rawResponse) {
       return (await response.text()) as unknown as T;
     }
 
     const data = await response.json();
-
-    if (!response.ok) {
-      throw new ApiError(response.status, data);
-    }
 
     if (options?.withTotal) {
       // 分页：附带总数（X-Total-Count），调用方据此判断是否还有更多
@@ -216,6 +222,12 @@ export const recordsApi = {
     ),
   delete: (id: string) => api.delete<void>(`/api/records/${id}`),
   onThisDay: () => api.get<any[]>("/api/records/on-this-day"),
+  calendar: (month: string) =>
+    api.get<Record<string, number>>(
+      `/api/records/calendar?month=${encodeURIComponent(month)}`,
+    ),
+  byDate: (date: string) =>
+    api.get<any[]>(`/api/records?record_date=${encodeURIComponent(date)}`),
 };
 
 // Think Guidance (替代旧的 thinking)
@@ -263,6 +275,13 @@ export const profileApi = {
 // AI 参数（设置页 max_tokens 调配器）
 export const aiApi = {
   getParams: () => api.get<any>("/api/ai/params"),
+  generateQuestions: (recordId: string) =>
+    api.post<any>("/api/ai/generate-questions", { record_id: recordId }),
+  analyzeAnswer: (guidanceId: string, action: "follow_up" | "summarize") =>
+    api.post<any>("/api/ai/analyze-answer", {
+      guidance_id: guidanceId,
+      action,
+    }),
 };
 
 export { ApiError };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -20,6 +20,7 @@ import {
   thinkGuidanceApi,
   echoApi,
   authApi,
+  aiApi,
 } from "@/lib/api-client";
 import { showError } from "@/lib/toast-utils";
 import { handleEditorKeyDown } from "@/lib/text-editor";
@@ -76,7 +77,7 @@ function ThinkerQuote({ quote, label }: { quote: any; label: string }) {
         {suffix}
       </p>
       <p className="text-sm text-[var(--foreground)] italic leading-relaxed">
-        "{quote.quote}"
+        “{quote.quote}”
       </p>
       <p className="text-xs text-[var(--muted-foreground)]">
         —— {quote.thinker}
@@ -88,8 +89,16 @@ function ThinkerQuote({ quote, label }: { quote: any; label: string }) {
 
 export default function RecordDetailPage() {
   const params = useParams();
+  return (
+    <RecordDetailContent
+      key={params.id as string}
+      recordId={params.id as string}
+    />
+  );
+}
+
+function RecordDetailContent({ recordId }: { recordId: string }) {
   const router = useRouter();
-  const recordId = params.id as string;
 
   const [record, setRecord] = useState<RecordData | null>(null);
   const [guidance, setGuidance] = useState<Guidance | null>(null);
@@ -118,96 +127,90 @@ export default function RecordDetailPage() {
     next: { id: string; title: string } | null;
   } | null>(null);
 
-  const API_BASE =
-    process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+  const loadVersion = useRef(0);
+  const currentRecordId = useRef(recordId);
 
   // B2：loadData 支持保留未提交草稿模式（提交答案后刷新时不清掉其他输入框的草稿）
   const loadData = useCallback(
     async (preserveDrafts = false) => {
+      if (currentRecordId.current !== recordId) return;
+      const version = ++loadVersion.current;
       try {
-        const [rec, guidances] = await Promise.all([
+        const [rec, guidances, echos, nb] = await Promise.all([
           recordsApi.get(recordId),
           thinkGuidanceApi.listByRecord(recordId),
+          echoApi.listByRecord(recordId),
+          recordsApi.neighbors(recordId),
         ]);
+        if (
+          version !== loadVersion.current ||
+          currentRecordId.current !== recordId
+        )
+          return;
         setRecord(rec);
         setEditTitle(rec.title || "");
         setEditContent(rec.content);
         setEditDate(rec.record_date || "");
-        if (guidances.length > 0) {
-          const g = guidances[0];
-          setGuidance(g);
-          setAnswerInputs((prev) => {
-            const inputs: Record<number, string> = {};
-            g.questions.forEach((q: any, i: number) => {
-              inputs[i] =
-                q.answer || (preserveDrafts && prev?.[i] ? prev[i] : "");
-            });
-            return inputs;
+        const g = guidances[0] || null;
+        setGuidance(g);
+        setAnswerInputs((prev) => {
+          const inputs: Record<number, string> = {};
+          g?.questions.forEach((q: any, i: number) => {
+            inputs[i] = q.answer || (preserveDrafts ? prev[i] || "" : "");
           });
-        }
-        try {
-          const echos = await echoApi.listByRecord(recordId);
-          if (echos.length > 0) setEcho(echos[0]);
-        } catch {}
-        try {
-          const nb = await recordsApi.neighbors(recordId);
-          setNeighbors(nb);
-        } catch {}
+          return inputs;
+        });
+        setEcho(echos[0] || null);
+        setNeighbors(nb);
       } catch (err) {
-        showError("加载记录失败，请检查网络连接");
+        if (version === loadVersion.current)
+          showError("加载记录失败，请检查网络连接");
       } finally {
-        setLoading(false);
+        if (version === loadVersion.current) setLoading(false);
       }
     },
     [recordId],
   );
 
   useEffect(() => {
+    currentRecordId.current = recordId;
     loadData();
-  }, [loadData]);
+    return () => {
+      currentRecordId.current = "";
+    };
+  }, [loadData, recordId]);
 
-  // 保存跳转 ?auto=1 且设置开启且无引导 → 静默自动生成（失败不打扰）
-  const [autoTriggered, setAutoTriggered] = useState(false);
+  const handleGenerate = useCallback(
+    async (silent = false) => {
+      setGenerating(true);
+      try {
+        await aiApi.generateQuestions(recordId);
+        await loadData();
+      } catch (err: any) {
+        if (!silent) showError(err?.data?.detail || "AI 生成失败，请稍后重试");
+      } finally {
+        setGenerating(false);
+      }
+    },
+    [recordId, loadData],
+  );
+
+  const autoTriggered = useRef(false);
   useEffect(() => {
-    if (loading || autoTriggered) return;
+    if (loading || autoTriggered.current) return;
     if (new URLSearchParams(window.location.search).get("auto") !== "1") return;
-    if (guidance && guidance.questions.length > 0) return; // 已有引导不再生成
-    setAutoTriggered(true);
+    if (guidance && guidance.questions.length > 0) return;
+    autoTriggered.current = true;
     (async () => {
       try {
         const me = await authApi.me();
-        const prefs = me?.preferences || {};
-        if (prefs.auto_guidance !== true) return; // 默认关闭
-        handleGenerate(true); // 静默模式
+        if (me?.preferences?.auto_guidance !== true) return;
+        if (currentRecordId.current === recordId) await handleGenerate(true);
       } catch {
-        /* 网络异常静默 */
+        /* 自动生成失败不打断阅读 */
       }
     })();
-  }, [loading, guidance, autoTriggered]);
-
-  const handleGenerate = async (silent = false) => {
-    setGenerating(true);
-    try {
-      const token = localStorage.getItem("mindtrace_token");
-      const res = await fetch(`${API_BASE}/api/ai/generate-questions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ record_id: recordId }),
-      });
-      if (res.ok) await loadData();
-      else if (res.status === 429) {
-        const body = await res.json().catch(() => null);
-        if (!silent) showError(body?.detail || "请求太频繁，请稍等片刻再试");
-      } else if (!silent) showError("AI 生成失败，请稍后重试");
-    } catch (err) {
-      if (!silent) showError("网络连接失败，请检查后端服务");
-    } finally {
-      setGenerating(false);
-    }
-  };
+  }, [loading, guidance, recordId, handleGenerate]);
 
   const handleAnswer = async (questionIndex: number) => {
     if (!guidance || !answerInputs[questionIndex]?.trim()) return;
@@ -230,24 +233,10 @@ export default function RecordDetailPage() {
     if (!guidance) return;
     setFollowingUp(true);
     try {
-      const token = localStorage.getItem("mindtrace_token");
-      const res = await fetch(`${API_BASE}/api/ai/analyze-answer`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ guidance_id: guidance.id, action: "follow_up" }),
-      });
-      if (res.ok) await loadData();
-      else {
-        if (res.status === 429) {
-          const body = await res.json().catch(() => null);
-          showError(body?.detail || "请求太频繁，请稍等片刻再试");
-        } else showError("追问生成失败，请重试");
-      }
-    } catch (err) {
-      showError("网络连接失败");
+      await aiApi.analyzeAnswer(guidance.id, "follow_up");
+      await loadData(true);
+    } catch (err: any) {
+      showError(err?.data?.detail || "追问生成失败，请重试");
     } finally {
       setFollowingUp(false);
     }
@@ -257,24 +246,10 @@ export default function RecordDetailPage() {
     if (!guidance) return;
     setSummarizing(true);
     try {
-      const token = localStorage.getItem("mindtrace_token");
-      const res = await fetch(`${API_BASE}/api/ai/analyze-answer`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ guidance_id: guidance.id, action: "summarize" }),
-      });
-      if (res.ok) await loadData();
-      else {
-        if (res.status === 429) {
-          const body = await res.json().catch(() => null);
-          showError(body?.detail || "请求太频繁，请稍等片刻再试");
-        } else showError("洞察总结生成失败，请重试");
-      }
-    } catch (err) {
-      showError("网络连接失败");
+      await aiApi.analyzeAnswer(guidance.id, "summarize");
+      await loadData(true);
+    } catch (err: any) {
+      showError(err?.data?.detail || "洞察总结生成失败，请重试");
     } finally {
       setSummarizing(false);
     }
@@ -284,7 +259,7 @@ export default function RecordDetailPage() {
     setEchoLoading(true);
     try {
       const result = await echoApi.generate(recordId);
-      setEcho(result);
+      if (currentRecordId.current === recordId) setEcho(result);
     } catch (err) {
       showError("回响生成失败，请稍后重试");
     } finally {
@@ -324,11 +299,12 @@ export default function RecordDetailPage() {
       return;
     }
 
-    const clearGuidance = hasGuidance
-      ? window.confirm(
-          "内容已变化，已有的思考引导和回响可能不再适用。\n\n点击「确定」清空并重新生成，点击「取消」保留已有引导。",
-        )
-      : false;
+    const clearGuidance =
+      hasGuidance || (echo && !echo.empty)
+        ? window.confirm(
+            "内容已变化，已有的思考引导和回响可能不再适用。\n\n点击「确定」清空已有引导和回响，之后可手动重新生成；点击「取消」保留。",
+          )
+        : false;
 
     try {
       await recordsApi.update(
@@ -391,6 +367,7 @@ export default function RecordDetailPage() {
                 <>
                   <button
                     onClick={handleStartEdit}
+                    title="编辑记录"
                     className="p-2 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50 transition-all"
                   >
                     <Edit3 className="w-4 h-4" />

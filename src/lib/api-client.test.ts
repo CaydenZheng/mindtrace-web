@@ -9,6 +9,7 @@ import {
   clearToken,
   ApiError,
   recordsApi,
+  aiApi,
 } from "./api-client";
 
 // ---- 工具 ----
@@ -65,6 +66,44 @@ describe("Token 管理", () => {
 // ---- 请求基类 ----
 
 describe("request 请求基类", () => {
+  it("导出失败抛出错误，不能把错误页当作备份内容", async () => {
+    fetchMock.mockResolvedValue(mockResponse(500, { detail: "导出失败" }));
+    await expect(authApi.export("md")).rejects.toMatchObject({
+      status: 500,
+      data: { detail: "导出失败" },
+    });
+  });
+
+  it("业务权限 403 保留登录状态和原始错误", async () => {
+    setToken("valid-token");
+    const loc = mockLocation("/settings");
+    fetchMock.mockResolvedValue(mockResponse(403, { detail: "没有操作权限" }));
+    await expect(api.post("/api/ai/hooks/toggle", {})).rejects.toMatchObject({
+      status: 403,
+      data: { detail: "没有操作权限" },
+    });
+    expect(getToken()).toBe("valid-token");
+    expect(loc.href).toBe("");
+  });
+
+  it("AI 请求使用同源地址并携带登录凭证", async () => {
+    setToken("valid-token");
+    fetchMock.mockResolvedValue(mockResponse(200, {}));
+    await aiApi.generateQuestions("record-1");
+    await aiApi.analyzeAnswer("guidance-1", "follow_up");
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "/api/ai/generate-questions",
+      "/api/ai/analyze-answer",
+    ]);
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe(
+      "Bearer valid-token",
+    );
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+      guidance_id: "guidance-1",
+      action: "follow_up",
+    });
+  });
+
   it("携带 token 时注入 Authorization header，且 URL 为相对路径（同源部署）", async () => {
     setToken("jwt-123");
     fetchMock.mockResolvedValue(mockResponse(200, { ok: true }));

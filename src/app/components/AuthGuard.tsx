@@ -2,9 +2,7 @@
 // src/app/components/AuthGuard.tsx — 路由守卫：未登录强制跳转
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getToken } from "@/lib/api-client";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+import { getToken, authApi } from "@/lib/api-client";
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -20,20 +18,10 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       }
 
       try {
-        const res = await fetch(`${API_BASE}/api/auth/me`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          setValid(true);
-        } else {
-          // token 无效/过期
-          localStorage.removeItem("mindtrace_token");
-          router.replace("/login");
-          return;
-        }
-      } catch {
-        // 网络不通也放行（离线模式）
+        await authApi.me();
         setValid(true);
+      } catch {
+        setValid(false);
       }
       setChecked(true);
     };
@@ -48,7 +36,13 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!valid) return null;
+  if (!valid)
+    return (
+      <div className="min-h-screen flex flex-col gap-3 items-center justify-center">
+        <p>暂时无法验证登录状态，请检查网络后重试。</p>
+        <button onClick={() => window.location.reload()}>重试</button>
+      </div>
+    );
 
   return <>{children}</>;
 }

@@ -1,8 +1,11 @@
 // vitest.config.ts — 前端单测配置（vitest + jsdom）
-// 只覆盖 src/**/*.test.ts 纯逻辑模块（当前：lib/api-client.ts）
+// 逻辑模块与页面回归测试。
 import { defineConfig } from "vitest/config";
+import { fileURLToPath } from "node:url";
 
 export default defineConfig({
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  oxc: { jsx: { runtime: "automatic" } },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.ts"],
