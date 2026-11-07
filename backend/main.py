@@ -33,12 +33,8 @@ logger = logging.getLogger("mindtrace")
 
 # ---- 可选 Sentry 错误监控（配置 SENTRY_DSN 后启用；未配置则全部上报为 no-op）----
 if SENTRY_DSN:
-    import sentry_sdk
-    sentry_sdk.init(
-        dsn=SENTRY_DSN,
-        traces_sample_rate=0.1,
-        environment="production",
-    )
+    from monitoring import init_monitoring
+    init_monitoring(SENTRY_DSN, environment="production")
 
 app = FastAPI(
     title="MindTrace API",

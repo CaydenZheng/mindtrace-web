@@ -10,6 +10,7 @@ import tempfile
 # ---- 环境变量（必须先于 main/config 导入） ----
 os.environ.setdefault("JWT_SECRET", "pytest-secret-key-not-for-production")
 os.environ.setdefault("AI_API_KEY", "")  # 测试统一 mock AI 调用；缺省空串不触发真实请求
+os.environ["SENTRY_DSN"] = ""  # Tests must never send synthetic errors to production monitoring.
 # 测试库指向临时目录（get_db 会被 dependency_overrides 替换为内存库，
 # 此 URL 仅保证 database.py 的 engine 能正常创建，绝不触碰真实 db 文件）
 _TEST_DIR = tempfile.mkdtemp(prefix="mindtrace-pytest-")
