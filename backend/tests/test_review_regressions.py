@@ -1,4 +1,4 @@
-"""Review R1-R8: real sessions/routes, synthetic provider responses and no external I/O."""
+"""Review R1-R9: real sessions/routes, synthetic provider responses and no external I/O."""
 import asyncio
 import json
 import uuid
@@ -164,20 +164,164 @@ def test_echo_cannot_restore_stale_result(sessions, monkeypatch, delete):
     assert a.query(Echo).filter_by(record_id="r1").count() == 0
 
 
+@pytest.fixture
+def echo_sessions(sessions):
+    a, b, user, other = sessions
+    a.get(Record, "r1").keywords = ["加班"]
+    a.commit()
+    return a, b, user, other
 
 
+def echo_response(indices=(1,)):
+    return json.dumps({
+        "connection": "你在两次加班后都提到了休息。" if indices else "",
+        "selected_indices": list(indices),
+        "history_snippets": [{"date": "2026-08-02", "excerpt": "加班以后思考工作与休息的关系。"}],
+    }, ensure_ascii=False), 0
 
 
+@pytest.mark.parametrize("change", ["edit", "delete", "soft_delete", "owner"])
+@pytest.mark.parametrize("selected", [(1,), (2,), ()])
+def test_echo_guards_all_historical_inputs(echo_sessions, monkeypatch, change, selected):
+    """Changed candidates must fail even when unselected or AI returns empty."""
+    from routers.echo import generate_echo
+    a, b, user, other = echo_sessions
+    # An unrelated existing result must survive the failed publication.
+    a.add(Echo(id="unaffected", user_id=user.id, record_id="r1",
+               related_record_ids=["r3"], input_record_ids=["r3"], echo_content="原有有效回响"))
+    a.commit()
+
+    async def provider(messages, **kwargs):
+        assert "2026-08-02" in str(messages)
+        assert "2026-08-03" in str(messages)
+        if change in ("edit", "delete"):
+            change_record(b, other, delete=change == "delete", record_id="r2")
+        else:
+            history = b.get(Record, "r2")
+            if change == "soft_delete":
+                history.is_deleted = True
+            else:
+                history.user_id = "different-owner"
+            b.commit()
+        return echo_response(selected)
+
+    monkeypatch.setattr("routers.echo.call_ai_with_retry", provider)
+    assert_conflict(generate_echo("r1", a, user))
+    a.expire_all()
+    assert [(e.id, e.echo_content) for e in a.query(Echo).all()] == [("unaffected", "原有有效回响")]
+    assert a.get(Record, "r1").echo_generation == 0
+    assert a.query(AIEvaluation).filter_by(request_type="echo").count() == 0
 
 
+def test_echo_snapshot_survives_condensation_commit(echo_sessions, monkeypatch):
+    """A helper commit expires ORM rows; it must not replace the input baseline."""
+    from routers.echo import generate_echo
+    a, b, user, other = echo_sessions
+    a.get(Record, "r1").content = "加班以后思考工作与休息的关系。" * 200
+    a.commit()
+
+    async def condense(*args, **kwargs):
+        change_record(b, other, record_id="r2")
+        return '{"essence":"思考加班与休息"}', 0
+
+    async def provider(messages, **kwargs):
+        # The already formatted prompt still contains the old historical text.
+        assert "编辑之后的新内容" not in str(messages)
+        return echo_response()
+
+    monkeypatch.setattr("ai.context.call_ai_with_retry", condense)
+    monkeypatch.setattr("routers.echo.call_ai_with_retry", provider)
+    assert_conflict(generate_echo("r1", a, user))
+    assert a.query(Echo).count() == 0
+    assert a.get(Record, "r1").echo_generation == 0
+    assert a.query(AIEvaluation).filter_by(request_type="echo").count() == 0
 
 
+@pytest.mark.parametrize("unrelated_change", [False, True])
+def test_echo_publishes_with_unchanged_inputs(echo_sessions, monkeypatch, unrelated_change):
+    from routers.echo import generate_echo
+    a, b, user, other = echo_sessions
+    a.add(Record(id="unrelated", user_id=user.id, content="完全不同的人工文本", keywords=[]))
+    a.commit()
+
+    async def provider(*args, **kwargs):
+        if unrelated_change:
+            change_record(b, other, record_id="unrelated")
+        return echo_response((2,))
+
+    monkeypatch.setattr("routers.echo.call_ai_with_retry", provider)
+    result = asyncio.run(generate_echo("r1", a, user))
+    assert result.related_record_ids == ["r3"]
+    saved = a.get(Echo, result.id)
+    assert saved.input_record_ids == ["r2", "r3"]
+    assert saved.history_snippets and saved.echo_content
+    assert a.get(Record, "r1").echo_generation == 1
+    assert a.get(Record, "r2").revision == a.get(Record, "r3").revision == 0
+    assert a.query(AIEvaluation).filter_by(request_type="echo").count() == 1
 
 
+def test_duplicate_echo_keeps_only_newer_publication(echo_sessions, monkeypatch):
+    from routers.echo import generate_echo
+    a, b, user, other = echo_sessions
+    published = []
+
+    async def provider(*args, **kwargs):
+        if not published:
+            published.append(None)
+            published[0] = await generate_echo("r1", b, other)
+        return echo_response()
+
+    monkeypatch.setattr("routers.echo.call_ai_with_retry", provider)
+    assert_conflict(generate_echo("r1", a, user))
+    assert [e.id for e in a.query(Echo).all()] == [published[0].id]
+    assert a.get(Record, "r1").echo_generation == 1
+    assert a.query(AIEvaluation).filter_by(request_type="echo").count() == 1
 
 
+@pytest.mark.parametrize("change", ["content", "title", "record_date", "clear", "delete"])
+@pytest.mark.parametrize("history_id", ["r2", "r3"])
+def test_saved_echo_expires_for_selected_and_unselected_inputs(echo_sessions, monkeypatch, change, history_id):
+    from routers.echo import generate_echo, list_echos_by_record, get_echo
+    a, b, user, other = echo_sessions
+
+    async def provider(*args, **kwargs):
+        return echo_response()
+
+    monkeypatch.setattr("routers.echo.call_ai_with_retry", provider)
+    published = asyncio.run(generate_echo("r1", a, user))
+    assert published.related_record_ids == ["r2"]
+    if change == "delete":
+        delete_record(history_id, b, other)
+    else:
+        fields = {"content": "新的人工正文", "title": "新的标题", "record_date": "2026-09-01"}
+        body = RecordUpdate(**({change: fields[change]} if change in fields else {}))
+        update_record(history_id, body, change == "clear", b, other)
+    a.expire_all()
+    assert list_echos_by_record("r1", a, user) == []
+    with pytest.raises(HTTPException) as error:
+        get_echo(published.id, a, user)
+    assert error.value.status_code == 404
+    assert a.query(Echo).count() == 0
 
 
+@pytest.mark.parametrize("delete", [False, True])
+def test_echo_invalidation_is_exact_and_user_scoped(echo_sessions, delete):
+    a, b, user, other = echo_sessions
+    outsider = User(id="outsider", username="outsider", hashed_password="unused")
+    a.add(outsider)
+    a.add_all([
+        Echo(id="own", user_id=user.id, record_id="r2", input_record_ids=[]),
+        Echo(id="dependent", user_id=user.id, record_id="r1", input_record_ids=["r2"]),
+        Echo(id="legacy", user_id=user.id, record_id="r1", related_record_ids=["r3"]),
+        Echo(id="unrelated", user_id=user.id, record_id="r1", input_record_ids=["r3"]),
+        Echo(id="substring", user_id=user.id, record_id="r1", input_record_ids=["r20"]),
+        Echo(id="other-user", user_id=outsider.id, record_id="other-record", input_record_ids=["r2"]),
+        Echo(id="other-legacy", user_id=outsider.id, record_id="other-record"),
+    ])
+    a.commit()
+    change_record(b, other, delete=delete, record_id="r2")
+    a.expire_all()
+    assert {e.id for e in a.query(Echo).all()} == {"unrelated", "substring", "other-user", "other-legacy"}
 
 
 @pytest.mark.parametrize("change", ["record", "profile"])

@@ -15,6 +15,9 @@ class Echo(Base):
     record_id = Column(String(64), nullable=False, index=True)
     user_id = Column(String(64), nullable=False, index=True)
     related_record_ids = Column(JSON, default=list)  # 关联的历史记录 ID 列表
+    # All historical inputs, including candidates not selected by the AI.
+    # SQL NULL means a legacy echo whose complete dependencies are unknown.
+    input_record_ids = Column(JSON(none_as_null=True), nullable=True)
     echo_content = Column(Text, default="")  # AI 生成的回响内容
     # history_snippets: [{"date": "2024年3月", "excerpt": "..."}]（AI 生成的历史片段）
     history_snippets = Column(JSON, default=list)

@@ -169,7 +169,9 @@ async def generate_echo(
     # 5. 格式化相关记录
     related_records.sort(key=lambda r: (r.record_date or "", r.created_at, r.id))
     related_text = _format_related_records(related_records, sensitive_words)
-    history_ids = [r.id for r in related_records]
+    # Snapshot every input before any await/commit can expire or reload ORM objects.
+    # Even an unselected candidate can influence the generated text and snippets.
+    history_versions = [(r.id, r.revision) for r in related_records]
 
     # 6. 调用 AI 生成回响（使用更大 max_tokens 避免截断）
     record_context = await get_record_context(record, db, sensitive_words)
@@ -198,12 +200,15 @@ async def generate_echo(
     # Deduplicate and discard invalid indices; never retain unselected candidates.
     selected_indices = list(dict.fromkeys(i for i in parsed["selected_indices"] if 1 <= i <= len(related_records)))
 
-    # Publish under the main record version and generation guard.
+    # The first guard acquires SQLite's write lock. Check all historical inputs
+    # and publish in that same short transaction, including empty AI results.
     guard_record(db, record_id, user_id, record_revision,
                  generation=("echo_generation", generation))
+    for history_id, history_revision in history_versions:
+        guard_record(db, history_id, user_id, history_revision)
 
-    # 7.1 AI 语义筛选：关联列表只保留选中项。
-    selected_record_ids = [history_ids[i - 1] for i in selected_indices]
+    # 7.1 AI 语义筛选：关联列表只保留选中项，输入依赖保留完整候选。
+    selected_record_ids = [history_versions[i - 1][0] for i in selected_indices]
     # selected_indices 为空数组（AI 认为都不相关）→ 空态
     if not selected_indices:
         db.commit()
@@ -249,6 +254,7 @@ async def generate_echo(
         record_id=record_id,
         user_id=user_id,
         related_record_ids=selected_record_ids,
+        input_record_ids=[history_id for history_id, _ in history_versions],
         echo_content=echo_content,
         history_snippets=history_snippets,
         thinker_quote=thinker_quote,

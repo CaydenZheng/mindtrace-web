@@ -22,16 +22,20 @@ def test_versions_upgrade_existing_and_empty_sqlite(tmp_path):
         db.execute("INSERT INTO users (id,username,hashed_password,memory) VALUES ('u','synthetic','unused','original-profile')")
         db.execute("INSERT INTO records (id,user_id,content) VALUES ('r','u','original-record')")
         db.execute("INSERT INTO think_guidances (id,user_id,record_id,questions) VALUES ('g','u','r','[]')")
+        db.execute("INSERT INTO echos (id,user_id,record_id,related_record_ids,echo_content) VALUES ('e','u','r','[\"history\"]','original-echo')")
         db.commit()
+    upgrade("d4e5f6a7b8c9")
     upgrade("head")
     with closing(sqlite3.connect(database)) as db:
         assert db.execute("SELECT content,revision,guidance_generation,echo_generation FROM records").fetchone() == ("original-record", 0, 0, 0)
         assert db.execute("SELECT memory,data_revision FROM users").fetchone() == ("original-profile", 0)
         assert db.execute("SELECT revision FROM think_guidances").fetchone() == (0,)
+        assert db.execute("SELECT echo_content,related_record_ids,input_record_ids FROM echos").fetchone() == ("original-echo", '["history"]', None)
         assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     database = tmp_path / "empty.db"
     env["DATABASE_URL"] = "sqlite:///" + database.as_posix()
     upgrade("head")
     with closing(sqlite3.connect(database)) as db:
-        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("d4e5f6a7b8c9",)
+        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("e5f6a7b8c9d0",)
+        assert "input_record_ids" in {row[1] for row in db.execute("PRAGMA table_info(echos)")}
         assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)

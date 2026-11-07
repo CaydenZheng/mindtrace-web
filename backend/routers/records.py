@@ -19,7 +19,7 @@ from middleware.auth import get_current_user
 from utils import fmt_datetime
 from routers.profile import refresh_profile_background
 from concurrency import guard_record, bump_user_revision
-from models.echo import Echo
+from echo_dependencies import invalidate_record_echoes
 
 router = APIRouter(prefix="/api/records", tags=["记录"])
 
@@ -249,16 +249,16 @@ def update_record(
         record.record_date = body.record_date
     record.updated_at = datetime.now(timezone.utc)
 
+    # 任意更新使主记录及历史输入依赖失效；与版本变更在同一事务内。
+    invalidate_record_echoes(db, current_user.id, record_id)
     # 正文变化同时清空关键词与概述缓存。
     if content_changed:
         record.keywords = []
         record.ai_summary = None
-        db.query(Echo).filter(Echo.record_id == record_id).delete()
 
     # 如果要求清空关联数据
     if clear_guidance:
         db.query(ThinkGuidance).filter(ThinkGuidance.record_id == record_id).delete()
-        db.query(Echo).filter(Echo.record_id == record_id).delete()
     db.commit()
 
     db.refresh(record)
@@ -283,7 +283,7 @@ def delete_record(
     # 级联清理关联数据，避免孤儿残留
     guard_record(db, record.id, current_user.id, record.revision)
     bump_user_revision(db, current_user.id)
-    db.query(Echo).filter(Echo.record_id == record_id).delete()
+    invalidate_record_echoes(db, current_user.id, record_id)
     db.query(ThinkGuidance).filter(ThinkGuidance.record_id == record_id).delete()
     db.delete(record)
     db.commit()
