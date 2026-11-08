@@ -297,6 +297,10 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
 
   const handleSaveEdit = async () => {
     if (!record || editPending.current || hasEditConflict) return;
+    if (!editContent.trim()) {
+      showError("记录正文不能为空");
+      return;
+    }
     const hasChanged =
       editContent !== record.content ||
       editTitle !== (record.title || "") ||
@@ -322,7 +326,9 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
           revision: editRevision,
           title: editTitle,
           content: editContent,
-          record_date: editDate,
+          ...(editDate !== (record.record_date || "")
+            ? { record_date: editDate }
+            : {}),
         },
         clearGuidance,
       );

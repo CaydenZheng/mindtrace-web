@@ -14,7 +14,7 @@ from database import get_db
 from models.record import Record
 from models.think_guidance import ThinkGuidance
 from models.user import User
-from schemas.record import RecordCreate, RecordUpdate, RecordOut
+from schemas.record import RecordCreate, RecordUpdate, RecordOut, RecordDate
 from middleware.auth import get_current_user
 from utils import fmt_datetime
 from routers.profile import refresh_profile_background
@@ -59,7 +59,7 @@ def _guidance_id_set(db: Session, user_id: str, record_ids: List[str]) -> set:
 @router.get("", response_model=List[RecordOut])
 def list_records(
     search: Optional[str] = Query(None, description="搜索关键词"),
-    record_date: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
+    record_date: Optional[RecordDate] = Query(None),
     limit: Optional[int] = Query(None, ge=1, le=200, description="每页数量；不传则返回全部（兼容旧客户端）"),
     offset: int = Query(0, ge=0, description="偏移量"),
     response: Response = None,

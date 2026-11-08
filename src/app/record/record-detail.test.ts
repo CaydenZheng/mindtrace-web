@@ -133,6 +133,43 @@ it("409 保留编辑并展示服务器版本，明确核对后才使用新版本
   );
 });
 
+it("空白正文不发保存请求并保留本地输入", async () => {
+  await renderPage();
+  await editTitle("仍保留的标题");
+  const content = container.querySelector("textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    )!.set!.call(content, " \n ");
+    content.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await clickText("保存");
+  expect(mocks.update).not.toHaveBeenCalled();
+  expect(content.value).toBe(" \n ");
+  expect(container.querySelector("input")!.value).toBe("仍保留的标题");
+});
+
+it("仅改正文标题时不重发未修改的旧日期", async () => {
+  mocks.get.mockResolvedValue({
+    ...record("first"),
+    record_date: "2026-99-99",
+  });
+  await renderPage();
+  vi.spyOn(window, "confirm").mockReturnValue(false);
+  await editTitle("修正标题");
+  await clickText("保存");
+  expect(mocks.update).toHaveBeenCalledWith(
+    "first",
+    {
+      revision: 0,
+      title: "修正标题",
+      content: "first 内容",
+    },
+    false,
+  );
+});
+
 it("冲突后获取服务器版本失败仍保留输入，重试读取不自动保存", async () => {
   await renderPage();
   vi.spyOn(window, "confirm").mockReturnValue(false);
