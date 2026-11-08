@@ -75,11 +75,11 @@ def list_records(
         Record.is_deleted == False,
     )
     if search:
-        query = query.filter(Record.content.contains(search))
+        query = query.filter(Record.content.contains(search, autoescape=True))
     if record_date:
         query = query.filter(Record.record_date == record_date)
 
-    order = (Record.record_date.desc(), Record.created_at.desc())
+    order = (Record.record_date.desc(), Record.created_at.desc(), Record.id.desc())
     if limit is not None:
         response.headers["X-Total-Count"] = str(query.count())
         records = query.order_by(*order).offset(offset).limit(limit).all()
@@ -205,7 +205,7 @@ def get_neighbors(
     ordered = (
         db.query(Record)
         .filter(Record.user_id == current_user.id, Record.is_deleted == False)
-        .order_by(Record.record_date.desc(), Record.created_at.desc())
+        .order_by(Record.record_date.desc(), Record.created_at.desc(), Record.id.desc())
         .all()
     )
     idx = next((i for i, r in enumerate(ordered) if r.id == record_id), None)

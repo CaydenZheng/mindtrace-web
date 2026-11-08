@@ -62,3 +62,31 @@ def test_defaults_valid_dates_and_original_whitespace(auth_client, db_session):
     assert updated.status_code == 200
     assert updated.json()['content'] == content + '尾行'
 
+
+def test_search_pagination_is_stable_scoped_and_literal(auth_client, db_session):
+    user = db_session.query(User).one()
+    stamp = datetime(2026, 11, 8, tzinfo=timezone.utc)
+    db_session.add(User(id='other', username='other', hashed_password='unused'))
+    for i in range(45):
+        db_session.add(Record(id=f'page-{i:02}', user_id=user.id, content=f'人工匹配内容 {i}',
+                              record_date='2020-01-01', created_at=stamp))
+    db_session.add_all([
+        Record(id='foreign', user_id='other', content='人工匹配内容'),
+        Record(id='deleted', user_id=user.id, content='人工匹配内容', is_deleted=True),
+        Record(id='percent', user_id=user.id, content='进度到 100%'),
+        Record(id='underscore', user_id=user.id, content='变量 foo_bar'),
+    ])
+    db_session.commit()
+    ids = []
+    for offset, count in [(0, 20), (20, 20), (40, 5), (60, 0)]:
+        response = auth_client.get('/api/records', params={'search': '人工匹配', 'limit': 20, 'offset': offset})
+        assert response.status_code == 200
+        assert response.headers['X-Total-Count'] == '45'
+        assert len(response.json()) == count
+        ids.extend(row['id'] for row in response.json())
+    assert ids == [f'page-{i:02}' for i in reversed(range(45))]
+    for query, expected in [('%', 'percent'), ('_', 'underscore')]:
+        response = auth_client.get('/api/records', params={'search': query, 'limit': 20})
+        assert [r['id'] for r in response.json()] == [expected]
+        assert response.headers['X-Total-Count'] == '1'
+    assert auth_client.get('/api/records', params={'record_date': '2026-02-29'}).status_code == 422
