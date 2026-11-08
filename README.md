@@ -184,7 +184,7 @@ Docker 模式下，daemon 不可达、容器停止或备份命令失败均会退
 
 ## 💻 本地开发（Node.js 24 LTS + Python 3.11）
 
-前端使用 Next.js 16.4.5、React 19；升级后执行 `npm ci`。后端新增并发版本列，启动前运行 `python -m alembic upgrade head`，不要直接启动旧数据库。
+前端使用 Next.js 16.4.5、React 19；升级后执行 `npm ci`。后端使用 Python 3.11 或以上，请重新安装 requirements-dev.txt（包含 FastAPI/Starlette 安全更新和 PyJWT，旧 HS256 登录令牌兼容）。启动前运行 `python -m alembic upgrade head`，不要直接启动旧数据库。
 
 ```bash
 # 1. 后端

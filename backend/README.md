@@ -4,6 +4,8 @@ FastAPI + SQLAlchemy，数据库仅 SQLite。当前接口以 `/docs` 中的 Open
 
 ## 本地启动
 
+使用 Python 3.11 或以上，CI 和 Docker 基线仍为 3.11。安装更新后的依赖；JWT 库改为 PyJWT，HS256 密钥与有效旧令牌保持兼容，无需迁移账户。无认证凭证返回 401，业务权限不足仍返回 403。
+
 ```sh
 cd backend
 python -m pip install -r requirements-dev.txt
@@ -59,6 +61,12 @@ python -m pytest -q
 ```
 
 备份使用 SQLite 在线快照。恢复时停止后端、保留旧库及其 WAL/SHM，避免混用新主文件与旧日志。完整恢复说明见根目录 README。
+
+## 依赖审计
+
+CI 安装 pip-audit 2.10.1 后执行 `python -m pip_audit -r requirements-dev.txt --progress-spinner off`，前端执行完整 `npm audit --audit-level=moderate --registry=https://registry.npmjs.org`。审计反映公告库当时结果，不等于无未知漏洞。
+
+前端仅对存在公告的 minimatch 7–10 版本范围固定替换为 11.0.5，保留旧插件的 3.x 分支；Node 24 下已验证 lint、测试及生产构建。后续上游升级到修复版后可移除此定向 override。
 
 ## 回响与反思质量回归
 

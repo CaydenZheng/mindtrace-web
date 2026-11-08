@@ -81,5 +81,8 @@
     "*.{ts,tsx,js,jsx,json,md,css,html}": [
       "prettier --write"
     ]
+  },
+  "overrides": {
+    "minimatch@>=7.0.0 <11.0.1": "11.0.5"
   }
 }

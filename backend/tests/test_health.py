@@ -81,8 +81,8 @@ class TestAuth:
         assert bad.status_code == 422
 
     def test_me_without_token_401(self, client):
-        # HTTPBearer(auto_error) 缺 header 时返回 403（FastAPI 默认行为）
-        assert client.get("/api/auth/me").status_code == 403
+        # 当前 FastAPI 按认证协议返回 401，并保留业务权限不足的 403。
+        assert client.get("/api/auth/me").status_code == 401
 
     def test_validation_error_unified_422(self, client):
         """参数校验失败统一 422 格式"""

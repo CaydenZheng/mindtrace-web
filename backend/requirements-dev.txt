@@ -3,4 +3,4 @@
 -r requirements.txt
 
 # 测试框架
-pytest==8.4.2
+pytest==9.0.3
