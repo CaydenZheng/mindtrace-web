@@ -1,0 +1,2766 @@
+{
+  "version": 1,
+  "description": "Artificial relevance labels frozen before retrieval changes; holdout is local regression evidence, not production validation.",
+  "cases": [
+    {
+      "id": "compound",
+      "split": "development",
+      "query": "加班回来身体疲惫，但夜里独处让我内心平静。",
+      "keywords": ["加班疲惫", "内心平静"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "那天又加班到深夜，安静的路让我慢慢放松。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "周末去寺院，院子非常安静。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "overtime_synonym",
+      "split": "development",
+      "query": "最近总要忙到深夜，回家时只想睡觉。",
+      "keywords": ["工作负荷"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "上个月连续加班，回家倒头就睡。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "夜里我在阳台看流星，舍不得睡。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "job_search",
+      "split": "development",
+      "query": "求职的等待很磨人，投出的简历一直没回音。",
+      "keywords": ["求职等待"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "找工作时，我最怕投递后没有任何消息。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "今天修改了公司招聘网页的字体。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "evaluation",
+      "split": "development",
+      "query": "考核结果快出来了，我很在意领导的评价。",
+      "keywords": ["评价焦虑"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "绩效面谈之前，我反复猜测主管怎么看我。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "我在网页上给新买的键盘打了五星。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "rest",
+      "split": "development",
+      "query": "休息日总忍不住处理工作，难以真正停下来。",
+      "keywords": ["休息边界"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "放假仍在回复同事消息，我想留点时间给自己。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "电脑休眠后屏幕变暗了。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "sleep",
+      "split": "development",
+      "query": "这几晚失眠，躺下后脑子还在转。",
+      "keywords": [],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "上周睡不着，翻来覆去想着白天的事。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "我梦见在深海里游泳，醒来记了个梦。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "commute",
+      "split": "development",
+      "query": "通勤又挤地铁，路上耗掉很多精力。",
+      "keywords": [],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "每天坐公交去公司，一个小时的路程让我疲倦。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "我在地图上找地铁站的出口编号。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "parents",
+      "split": "development",
+      "query": "和父母聊天时，又为自己的选择争执起来。",
+      "keywords": [],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "跟爸妈谈工作的决定，我们一直没有说到一块。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "今天和同事核对了会议时间。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "friends",
+      "split": "development",
+      "query": "朋友临时取消约定，我不知道该不该表达失落。",
+      "keywords": [],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "好友爽约后，我把失望藏在玩笑里。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "软件取消了我预约的下载任务。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "partner",
+      "split": "development",
+      "query": "伴侣沉默的时候，我猜不出对方在想什么。",
+      "keywords": [],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "爱人不说话，我总想追问我们之间是不是出了问题。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "会议室的麦克风没有声音。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "boundary",
+      "split": "development",
+      "query": "这次我拒绝了额外任务，仍然有些内疚。",
+      "keywords": [],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "我不想再接别人的请求，又怕拒绝让人失望。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "接口拒绝了一个未授权请求。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "money",
+      "split": "development",
+      "query": "房租和账单快到期，我开始担心手头的预算。",
+      "keywords": [],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "上月开销超过收入，看到账单时很紧张。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "我修改了账单页面的边框颜色。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "exercise",
+      "split": "development",
+      "query": "今天慢跑之后，心里终于不那么堵了。",
+      "keywords": [],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "之前跑步回来，我发现紧绷的感觉松了一点。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "程序跑得太慢，我调整了缓存。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "study",
+      "split": "development",
+      "query": "备考让我焦虑，我担心努力没有结果。",
+      "keywords": [],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "上次准备考试，看到复习进度落后就慌了。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "我帮朋友打印了考试时间表。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "care",
+      "split": "development",
+      "query": "陪家人去医院，我既担心又不知道怎么表达。",
+      "keywords": [],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "母亲生病那阵子，我每天陪诊，心里一直悬着。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "我路过医院门口，拍了一张建筑照片。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "new_job",
+      "split": "development",
+      "query": "刚换工作，面对陌生团队我有点无所适从。",
+      "keywords": [],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "入职第一周，我担心自己跟不上新同事的节奏。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "我给电脑换了一套桌面主题。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "counterevidence",
+      "split": "development",
+      "query": "上次不敢在会上表达，这次我主动发言了。",
+      "keywords": ["表达变化"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "那次会议我一直沉默，怕自己的意见不够成熟。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "读书会的主题是声音如何传播。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "tail",
+      "split": "development",
+      "query": "我最近在考虑是否换工作，想先弄清自己在意什么。",
+      "keywords": ["职业选择"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。今天整理了书架。不过真正困扰我的，是要不要辞职换一份工作。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "我更换了笔记本电脑的电池。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "compound_hold",
+      "split": "holdout",
+      "query": "持续加班让我消耗很大，也让我更珍惜休息。",
+      "keywords": ["加班消耗", "休息价值"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "那段时间工作到很晚，放假才发现自己累了。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "我读到一篇讨论能量消耗的物理文章。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "job_hold",
+      "split": "holdout",
+      "query": "投递之后迟迟没有回复，我开始怀疑自己的选择。",
+      "keywords": ["求职挫折"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "找工作等消息时，我会反复打开邮箱。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "邮件服务升级后收件箱换了颜色。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "sleep_hold",
+      "split": "holdout",
+      "query": "凌晨还醒着，越想早点入睡越清醒。",
+      "keywords": ["失眠困扰"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "最近夜里睡不着，白天总没有精神。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "今天听了一首叫清醒的歌曲。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "boundary_hold",
+      "split": "holdout",
+      "query": "又答应帮同事收尾，我想说不却没说出口。",
+      "keywords": ["拒绝困难"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "面对额外任务，我拒绝之后还是觉得不好意思。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "程序遇到错误后返回拒绝访问。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "exercise_hold",
+      "split": "holdout",
+      "query": "傍晚去跑了一圈，烦闷慢慢散了。",
+      "keywords": ["跑步情绪"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "慢跑时我不再盯着那些让我紧张的消息。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "代码运行一圈后打印调试信息。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "evaluation_hold",
+      "split": "holdout",
+      "query": "主管的反馈让我反复琢磨，担心自己做得不够好。",
+      "keywords": ["外部认可"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "绩效考核前，我很希望领导肯定这段时间的努力。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "同事帮我把反馈按钮移到了右侧。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "parents_hold",
+      "split": "holdout",
+      "query": "爸妈希望我留下，我想去别的城市试试。",
+      "keywords": ["家庭期待"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "和父母谈选择时，我感觉我们看重的东西不一样。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "我给城市照片添加了滤镜。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "reversal_hold",
+      "split": "holdout",
+      "query": "今天终于能在讨论里说出不同意见，我想记下这个变化。",
+      "keywords": ["会议表达"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "以前开会时我经常沉默，害怕发言被否定。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "我记录了视频播放器的音量设置。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "neg_mood",
+      "split": "development",
+      "query": "今天在公园散步，心情很平静。",
+      "keywords": ["内心平静"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "夜里加班结束，我松了一口气。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "我在厨房洗完了所有碗。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": []
+    },
+    {
+      "id": "neg_run",
+      "split": "development",
+      "query": "程序运行超时，我打算检查日志。",
+      "keywords": ["运行优化"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "傍晚跑步之后，我的烦躁少了一点。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "电脑机箱外壳换了颜色。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": []
+    },
+    {
+      "id": "neg_rest",
+      "split": "development",
+      "query": "电脑休眠后无法唤醒，我重启了机器。",
+      "keywords": ["休眠异常"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "放假时我还惦记工作，没能好好休息。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "今天拍摄了云层的照片。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": []
+    },
+    {
+      "id": "neg_review",
+      "split": "development",
+      "query": "我给新买的耳机写了商品评价。",
+      "keywords": ["商品评价"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "绩效面谈前，我担心领导对我的评价。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "耳机包装盒是黑色的。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": []
+    },
+    {
+      "id": "neg_quote",
+      "split": "development",
+      "query": "我抄写了一句诗，想练习书法。",
+      "keywords": [],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "上周求职没有回音，我感到焦虑。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "我把相机上的日期调准了。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": []
+    },
+    {
+      "id": "neg_cache",
+      "split": "development",
+      "query": "我删除了旧缓存，网页终于加载出来。",
+      "keywords": [],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "朋友没有赴约，我不知道该如何表达失落。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "今天给盆栽换了土。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": []
+    },
+    {
+      "id": "neg_request_hold",
+      "split": "holdout",
+      "query": "服务器拒绝请求，状态码是 403。",
+      "keywords": ["请求拒绝"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "拒绝同事额外任务后，我心里仍有些愧疚。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "桌上的纸盒被压扁了。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": []
+    },
+    {
+      "id": "neg_deadline_hold",
+      "split": "holdout",
+      "query": "我把图片文件的日期改成了昨天。",
+      "keywords": [],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "账单快到期，我担心收入不够支付房租。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "阳台栏杆上的油漆掉了。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": []
+    },
+    {
+      "id": "neg_silence_hold",
+      "split": "holdout",
+      "query": "音频输出静音了，我检查了声卡。",
+      "keywords": ["静音排查"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "和伴侣争执之后，两个人都沉默了。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "我给花瓶量了高度。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": []
+    },
+    {
+      "id": "neg_no_history_hold",
+      "split": "holdout",
+      "query": "今天试着烤面包，酵母没有发起来。",
+      "keywords": [],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "换工作以后我努力适应新团队。",
+          "keywords": []
+        },
+        {
+          "id": "near",
+          "content": "雨后我拍了路边的水洼。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": []
+    },
+    {
+      "id": "literal_control_0",
+      "split": "development",
+      "query": "昨晚加班回家，心里有些疲惫。",
+      "keywords": ["加班"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "连续加班时，我也想过怎样安排休息。",
+          "keywords": ["加班"]
+        },
+        {
+          "id": "near",
+          "content": "周末去寺院，院子非常安静。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "literal_control_1",
+      "split": "development",
+      "query": "跑步之后我想记下今天的感受。",
+      "keywords": ["跑步"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "上次跑步之后，我感觉紧绷少了一些。",
+          "keywords": ["跑步"]
+        },
+        {
+          "id": "near",
+          "content": "周末去寺院，院子非常安静。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "literal_control_2",
+      "split": "holdout",
+      "query": "我在会议上发言之后，仍在想当时的感受。",
+      "keywords": ["会议"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "之前在会议上发言时，我担心自己的意见。",
+          "keywords": ["会议"]
+        },
+        {
+          "id": "near",
+          "content": "周末去寺院，院子非常安静。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    },
+    {
+      "id": "literal_control_3",
+      "split": "holdout",
+      "query": "我读书时会在页边写下自己的疑问。",
+      "keywords": ["读书"],
+      "candidates": [
+        {
+          "id": "related",
+          "content": "上周读书时，我也在页边写下了疑问。",
+          "keywords": ["读书"]
+        },
+        {
+          "id": "near",
+          "content": "周末去寺院，院子非常安静。",
+          "keywords": []
+        },
+        {
+          "id": "noise0",
+          "content": "给桌上的透明杯子量了直径。",
+          "keywords": []
+        },
+        {
+          "id": "noise1",
+          "content": "我为压缩文件改了一个名称。",
+          "keywords": []
+        },
+        {
+          "id": "noise2",
+          "content": "拍下窗外树叶的纹理。",
+          "keywords": []
+        },
+        {
+          "id": "noise3",
+          "content": "查阅了邮政编码的格式。",
+          "keywords": []
+        },
+        {
+          "id": "noise4",
+          "content": "整理抽屉里的旧螺丝。",
+          "keywords": []
+        },
+        {
+          "id": "noise5",
+          "content": "在地图上标记了桥梁的位置。",
+          "keywords": []
+        },
+        {
+          "id": "noise6",
+          "content": "计算了一块木板的面积。",
+          "keywords": []
+        },
+        {
+          "id": "noise7",
+          "content": "记录新台灯的电压。",
+          "keywords": []
+        },
+        {
+          "id": "noise8",
+          "content": "核对两本词典的出版年份。",
+          "keywords": []
+        },
+        {
+          "id": "noise9",
+          "content": "给相机电池充满了电。",
+          "keywords": []
+        }
+      ],
+      "relevant_ids": ["related"]
+    }
+  ]
+}

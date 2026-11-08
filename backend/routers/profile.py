@@ -27,6 +27,8 @@ from ai.prompts.registry import fill_template
 from ai.tones import get_tone_instruction
 from ai.output import validate_output, ProfileOutput, MentalModel
 from ai.telemetry import save_outcome
+from ai.retrieval import source_parts
+from ai.grounding import reflection_issues
 from ai.hooks import RateLimitHook, HookContext
 
 _profile_limiter = RateLimitHook()
@@ -155,11 +157,14 @@ async def _refresh_profile_logic(db: Session, user: User) -> tuple:
             detail=f"记录不足（当前 {len(records)} 条，至少需要 3 条）",
         )
 
-    # 格式化记录（含精确到分钟的时间）；出站前脱敏（敏感词不出站）
+    # 每条保留首尾原始片段；省略标记不作为引用依据，出站前脱敏。
     sensitive_words = get_sensitive_words(user)
+    parts = [source_parts(anonymize_text(r.content or "", sensitive_words))
+             for r in records]
+    sources = [part for group in parts for part in group]
     recent_text = "\n\n---\n\n".join(
-        f"[{r.record_date or '未知日期'} {r.created_at.strftime('%H:%M') if r.created_at else ''}]\n{anonymize_text(r.content, sensitive_words)[:300]}"
-        for r in records
+        f"[{r.record_date or '未知日期'}]\n" + "\n[中间内容省略]\n".join(group)
+        for r, group in zip(records, parts)
     )
 
     # 获取现有画像并格式化
@@ -175,8 +180,11 @@ async def _refresh_profile_logic(db: Session, user: User) -> tuple:
 
     raw, attempts = await call_ai_with_retry(anonymize_messages(filled.messages, sensitive_words), max_tokens=resolve_max_tokens("profile", user.preferences), json_object=True)
     parsed = validate_output(raw, ProfileOutput)
+    issues = reflection_issues(parsed, sources) if parsed else []
+    if issues:
+        parsed = None
     save_outcome(db, user.id, "profile", filled, started, attempts,
-                 accepted=parsed is not None,
+                 accepted=parsed is not None, checks=issues,
                  commit=parsed is None,
                  error=None if parsed else ("AI output rejected" if raw else "AI unavailable"))
     if parsed is None:

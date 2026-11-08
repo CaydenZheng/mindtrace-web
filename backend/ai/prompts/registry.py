@@ -21,6 +21,9 @@ from ai.prompts.v3_generate import v3_generate_question
 from ai.prompts.v3_0_generate import v3_0_generate_question
 from ai.prompts.v3_1_generate import v3_1_generate_question
 from ai.prompts.v3_analyze import v3_analyze_answer
+from ai.prompts.v3_0_analyze import v3_0_analyze_answer
+from ai.prompts.grounded_echo import grounded_echo
+from ai.prompts.grounded_profile import grounded_profile
 from ai.prompts.v1_extract_keywords import v1_extract_keywords
 from ai.prompts.v1_echo import v1_echo
 from ai.prompts.v1_profile_update import v1_profile_update
@@ -54,11 +57,14 @@ register(v2_summarize_day)
 register(v3_0_generate_question)  # 旧版 v3.0（保留供回滚/对照）
 register(v3_1_generate_question)  # 旧版 v3.1（保留供回滚/对照）
 register(v3_generate_question)  # 当前主力 v3.2（最后注册 = get_latest）
+register(v3_0_analyze_answer)
 register(v3_analyze_answer)
 register(v1_extract_keywords)
 register(v1_echo)
+register(grounded_echo)
 register(v1_profile_update)  # 旧版 v1.0（保留供回滚/对照）
-register(v2_profile_update)  # 当前主力 v2.0（最后注册 = get_latest）
+register(v2_profile_update)  # 旧版原文保留
+register(grounded_profile)
 register(v1_condense_record)
 
 

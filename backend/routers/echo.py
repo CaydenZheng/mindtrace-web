@@ -21,14 +21,12 @@ from schemas.echo import EchoOut
 from middleware.auth import get_current_user
 from utils import fmt_datetime
 from ai.client import call_ai_with_retry, TOKENS_ECHO, TOKENS_KEYWORDS, resolve_max_tokens
-from ai.context import get_record_context
 from ai.anonymize import anonymize_text, get_sensitive_words, anonymize_messages
 from ai.harness import (
     extract_json,
     is_json_truncated,
     _try_repair_truncated_json,
     _extract_keywords,
-    _normalize_thinker_quote,
     clip_by_sentence,
 )
 from ai.prompts.registry import fill_template
@@ -36,6 +34,8 @@ from ai.hooks import HookContext, create_default_pipeline
 from ai.tones import get_tone_instruction
 from ai.output import validate_output, EchoOutput
 from ai.telemetry import save_outcome
+from ai.retrieval import rank_records, excerpt, source_parts
+from ai.grounding import reflection_issues
 
 # 回响端点独立 Hook 管线（echo 与 generate/analyze 限流分桶）
 _echo_pipeline = create_default_pipeline()
@@ -55,15 +55,34 @@ _STOPWORDS = {
 router = APIRouter(prefix="/api/echo", tags=["回响"])
 
 
-def _to_out(e: Echo) -> EchoOut:
+def _source(record, query=""):
+    return {"record_id": record.id, "title": record.title or "",
+            "date": record.record_date or "", "excerpt": excerpt(record.content or "", query),
+            "verified": True}
+
+
+def _to_out(e: Echo, db: Session) -> EchoOut:
+    # Rebuild legacy snippets from owned, live records; model text is never a source.
+    records = db.query(Record).filter(Record.id.in_(e.related_record_ids or []),
+                                    Record.user_id == e.user_id, Record.is_deleted == False).all()
+    by_id = {r.id: r for r in records}
+    sources = [_source(by_id[rid], e.echo_content or "")
+               for rid in dict.fromkeys(e.related_record_ids or []) if rid in by_id]
+    for source in sources:
+        for saved in e.history_snippets or []:
+            if (isinstance(saved, dict) and saved.get("record_id") == source["record_id"]
+                    and isinstance(saved.get("excerpt"), str) and saved["excerpt"]
+                    and saved["excerpt"] in (by_id[source["record_id"]].content or "")):
+                source["excerpt"] = saved["excerpt"]
+                break
     return EchoOut(
         id=e.id,
         record_id=e.record_id,
         user_id=e.user_id,
-        related_record_ids=e.related_record_ids or [],
+        related_record_ids=[s["record_id"] for s in sources],
         echo_content=e.echo_content or "",
-        history_snippets=e.history_snippets or [],
-        thinker_quote=e.thinker_quote,
+        history_snippets=sources,
+        thinker_quote=None,
         harness_score=e.harness_score or 0.0,
         created_at=fmt_datetime(e.created_at),
     )
@@ -85,7 +104,7 @@ def list_echos_by_record(
         .order_by(Echo.created_at.desc())
         .all()
     )
-    return [_to_out(e) for e in echos]
+    return [_to_out(e, db) for e in echos]
 
 
 @router.get("/{echo_id}", response_model=EchoOut)
@@ -102,7 +121,7 @@ def get_echo(
     )
     if not echo:
         raise HTTPException(status_code=404, detail="回响不存在")
-    return _to_out(echo)
+    return _to_out(echo, db)
 
 
 @router.post("/generate/{record_id}")
@@ -144,8 +163,8 @@ async def generate_echo(
         keywords, extraction_failed = await _extract_and_save_keywords(record, db, sensitive_words)
 
     # 3. 匹配历史记录（全量 + 多维打分 + top8 候选）
-    # 注：传原始 User.memory（JSON），供画像主题命中使用；prompt 用格式化后的可读文本
-    user_profile_prompt = _format_user_profile_for_prompt(current_user.memory)
+    # 画像不能单独触发关联，也不作为回响的事实来源。
+    user_profile_prompt = ""
     related_records = _match_related_records(record, keywords, db, current_user.id, current_user.memory)
 
     # 4. 没有候选：返回空态（不落库），文案带真实数据
@@ -168,13 +187,19 @@ async def generate_echo(
 
     # 5. 格式化相关记录
     related_records.sort(key=lambda r: (r.record_date or "", r.created_at, r.id))
-    related_text = _format_related_records(related_records, sensitive_words)
+    history_sources = _history_sources(related_records, sensitive_words, record.content)
+    related_text = _format_related_records(related_records, sensitive_words, record.content,
+                                           source_texts=history_sources)
     # Snapshot every input before any await/commit can expire or reload ORM objects.
     # Even an unselected candidate can influence the generated text and snippets.
     history_versions = [(r.id, r.revision) for r in related_records]
+    source_snapshots = [_source(r, record.content) for r in related_records]
+    # Display sources stay original; model windows and quote evidence share
+    # the same text, redacted in full before any excerpt/window is selected.
+    sources = source_parts(anonymize_text(record.content or "", sensitive_words), 6000)
 
     # 6. 调用 AI 生成回响（使用更大 max_tokens 避免截断）
-    record_context = await get_record_context(record, db, sensitive_words)
+    record_context = "\n[中间内容省略]\n".join(sources)
     filled = fill_template("echo", {
         "currentRecord": record_context,
         "relatedRecords": related_text,
@@ -188,15 +213,23 @@ async def generate_echo(
     parsed = validate_output(raw, EchoOutput)
     if parsed is not None and parsed["selected_indices"] and not parsed["connection"].strip():
         parsed = None
+    issues = []
+    if parsed is not None:
+        indices = parsed["selected_indices"]
+        if len(set(indices)) > 3 or any(i < 1 or i > len(history_sources) for i in indices):
+            issues = ["invalid_selection"]
+        else:
+            issues = reflection_issues(parsed["connection"], sources + [history_sources[i - 1] for i in indices])
+        if issues:
+            parsed = None
     save_outcome(db, current_user.id, "echo", filled, started, attempts,
-                 accepted=parsed is not None,
+                 accepted=parsed is not None, checks=issues,
                  commit=parsed is None,
                  error=None if parsed else ("AI output rejected" if raw else "AI unavailable"))
     if parsed is None:
         raise HTTPException(status_code=502, detail="AI 返回内容未通过校验，请重试")
     echo_content = parsed["connection"]
-    thinker_quote = parsed["thinker_echo"]
-    history_snippets = parsed["history_snippets"]
+    thinker_quote = None
     # Deduplicate and discard invalid indices; never retain unselected candidates.
     selected_indices = list(dict.fromkeys(i for i in parsed["selected_indices"] if 1 <= i <= len(related_records)))
 
@@ -224,10 +257,6 @@ async def generate_echo(
         )
         return {"empty": True, "message": message, "scanned": scanned, "theme": theme}
 
-    # 7.2 思想共鸣规范化
-    if thinker_quote:
-        thinker_quote = _normalize_thinker_quote(thinker_quote)
-
     # 7.3 字数硬上限：connection ≤ 200 字，按句边界裁剪
     if echo_content:
         clipped = clip_by_sentence(echo_content, MAX_ECHO_CONNECTION)
@@ -235,18 +264,7 @@ async def generate_echo(
             print(f"[Echo] connection 超长裁剪: {len(echo_content)}→{len(clipped)} 字")
         echo_content = clipped
 
-    # 7.4 历史片段规范化：仅保留合法条目（date + excerpt 均为字符串）
-    if isinstance(history_snippets, list):
-        history_snippets = [
-            {
-                "date": s.get("date", ""),
-                "excerpt": s.get("excerpt", ""),
-            }
-            for s in history_snippets
-            if isinstance(s, dict) and s.get("excerpt")
-        ]
-    else:
-        history_snippets = []
+    history_snippets = [source_snapshots[i - 1] for i in selected_indices]
 
     # 8. 存储回响
     echo = Echo(
@@ -263,7 +281,7 @@ async def generate_echo(
     db.add(echo)
     db.commit()
     db.refresh(echo)
-    return _to_out(echo)
+    return _to_out(echo, db)
 
 
 # ============================================================
@@ -325,21 +343,7 @@ def _match_related_records(
     user_profile: str = "",
     limit: int = 8,
 ) -> List[Record]:
-    """基于关键词多维打分匹配历史记录（全量 + 语义相似度 + 画像主题）"""
-    if not keywords:
-        return []
-
-    # 画像 core_themes（用于主题命中加分）
-    profile_themes = []
-    if user_profile:
-        try:
-            profile = json.loads(user_profile) if isinstance(user_profile, str) else user_profile
-        except (json.JSONDecodeError, TypeError):
-            profile = {}
-        mm = profile.get("mental_model") if isinstance(profile, dict) else None
-        if isinstance(mm, dict):
-            profile_themes = [t for t in (mm.get("core_themes") or []) if isinstance(t, str)]
-
+    """Local lexical/topic recall; profile and cached keywords cannot match alone."""
     # 获取用户所有非当前记录（全量，不分页限制）
     all_records = (
         db.query(Record)
@@ -352,34 +356,21 @@ def _match_related_records(
         .all()
     )
 
-    current_text = current_record.content or ""
-    kw_lower = set(k.lower() for k in keywords)
-    scored = []
-    for r in all_records:
-        content = r.content or ""
-        # 关键词交集（历史记录的关键词）
-        r_keywords = r.keywords or []
-        intersection = kw_lower & set(k.lower() for k in r_keywords)
-        # 字面命中
-        text_hits = sum(1 for kw in kw_lower if kw in content.lower())
-        # n-gram 语义相似度
-        sim = _ngram_jaccard(current_text, content)
-        # 画像主题命中
-        theme_hits = sum(1 for t in profile_themes if t and t.lower() in content.lower())
-
-        score = len(intersection) * 2 + text_hits + sim * 4 + theme_hits
-        if score >= 1:
-            scored.append((r, score))
-
-    # 按分数排序，取 top N
-    scored.sort(key=lambda x: x[1], reverse=True)
-    return [r for r, _ in scored[:limit]]
+    return rank_records(current_record.content or "",
+                        keywords, all_records, limit)
 
 
-def _format_related_records(records: List[Record], sensitive_words=None) -> str:
+def _history_sources(records: List[Record], sensitive_words=None, query="") -> List[str]:
+    safe_query = anonymize_text(query or "", sensitive_words)
+    return [excerpt(anonymize_text(r.content or "", sensitive_words), safe_query) for r in records]
+
+
+def _format_related_records(records: List[Record], sensitive_words=None, query="", *, source_texts=None) -> str:
     """格式化历史记录为 AI 输入（含精确时间，按时间正序）"""
     # 按 record_date 正序排列（最早在前），方便 LLM 理解时间演变
     sorted_records = records  # 调用方统一排序；编号与解析必须使用同一个列表
+    if source_texts is None:
+        source_texts = _history_sources(records, sensitive_words, query)
     lines = []
     for i, r in enumerate(sorted_records):
         date_str = r.record_date or ""
@@ -387,7 +378,7 @@ def _format_related_records(records: List[Record], sensitive_words=None) -> str:
         if r.created_at:
             time_str = r.created_at.strftime("%H:%M")
         full_time = f"{date_str} {time_str}" if time_str else date_str
-        lines.append(f"[{i+1}] {full_time}\n{anonymize_text(r.content, sensitive_words)[:200]}")
+        lines.append(f"[{i+1}] {full_time}\n{source_texts[i]}")
     return "\n\n---\n\n".join(lines)
 
 

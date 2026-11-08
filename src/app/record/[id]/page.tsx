@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   ArrowLeft,
   Lightbulb,
@@ -60,32 +61,6 @@ interface Guidance {
     thinker_echo?: any;
   } | null;
   status: string;
-}
-
-/** 思想引用渲染：防御性清洗，杜绝「《《沉思录》》」类双重书名号 */
-function ThinkerQuote({ quote, label }: { quote: any; label: string }) {
-  if (!quote || !quote.thinker) return null;
-  // 剥掉 source 中已带的书名号/引号，再统一包裹（防双书名号）
-  const source = String(quote.source || "").replace(
-    /^[《》"'「」『』\s]+|[《》"'「」『』\s]+$/g,
-    "",
-  );
-  const suffix = quote.is_verbatim === false ? "（大意）" : "";
-  return (
-    <div className="space-y-1 border-t border-[var(--accent)]/20 pt-3">
-      <p className="text-xs text-[var(--muted-foreground)]">
-        📖 {label}
-        {suffix}
-      </p>
-      <p className="text-sm text-[var(--foreground)] italic leading-relaxed">
-        “{quote.quote}”
-      </p>
-      <p className="text-xs text-[var(--muted-foreground)]">
-        —— {quote.thinker}
-        {source && source !== "不详" ? `《${source}》` : ""}
-      </p>
-    </div>
-  );
 }
 
 export default function RecordDetailPage() {
@@ -740,18 +715,12 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
                       {guidance.insight_summary.thread && (
                         <div className="space-y-1">
                           <p className="text-xs text-[var(--muted-foreground)]">
-                            🧵 与过去的联系
+                            🧵 值得继续想的问题
                           </p>
                           <p className="text-sm text-[var(--foreground)] leading-relaxed">
                             {guidance.insight_summary.thread}
                           </p>
                         </div>
-                      )}
-                      {guidance.insight_summary.thinker_echo && (
-                        <ThinkerQuote
-                          quote={guidance.insight_summary.thinker_echo}
-                          label="思想共鸣"
-                        />
                       )}
                     </div>
                   )}
@@ -786,19 +755,49 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
                     {echo.echo_content && (
                       <div className="space-y-1">
                         <p className="text-xs text-[var(--muted-foreground)]">
-                          🪞 时光回响
+                          🪞 AI 提出的联系
                         </p>
                         <p className="text-sm text-[var(--foreground)] leading-relaxed">
                           {echo.echo_content}
                         </p>
                       </div>
                     )}
-                    {echo.thinker_quote && echo.thinker_quote.thinker && (
-                      <ThinkerQuote
-                        quote={echo.thinker_quote}
-                        label="思想回响"
-                      />
-                    )}
+                    <div className="border-t border-[var(--accent)]/20 pt-3 space-y-3">
+                      <p className="text-xs text-[var(--muted-foreground)]">
+                        历史原文片段 · 可打开核对
+                      </p>
+                      {echo.history_snippets?.some(
+                        (source: any) =>
+                          source.verified === true &&
+                          source.record_id &&
+                          source.excerpt,
+                      ) ? (
+                        echo.history_snippets
+                          .filter(
+                            (source: any) =>
+                              source.verified === true &&
+                              source.record_id &&
+                              source.excerpt,
+                          )
+                          .map((source: any) => (
+                            <div key={source.record_id} className="space-y-1">
+                              <Link
+                                href={`/record/${encodeURIComponent(source.record_id)}`}
+                                className="text-sm text-[var(--primary)] underline"
+                              >
+                                {source.date} · {source.title || "查看原记录"}
+                              </Link>
+                              <blockquote className="text-sm whitespace-pre-wrap text-[var(--muted-foreground)]">
+                                {source.excerpt}
+                              </blockquote>
+                            </div>
+                          ))
+                      ) : (
+                        <p className="text-xs text-[var(--muted-foreground)]">
+                          暂无可核对的历史原文。
+                        </p>
+                      )}
+                    </div>
                   </div>
                 )
               ) : (

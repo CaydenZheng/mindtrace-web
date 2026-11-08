@@ -40,11 +40,11 @@ class TestBug1RecentQuestionsDedup:
 
 
 class TestBug2HistorySnippetsPersisted:
-    """回归：AI 生成的 history_snippets 应落库并在响应中返回"""
+    """回归：历史原文应落库并返回，模型生成的片段和日期不能冒充原文"""
 
     def test_echo_generate_stores_history_snippets(self, auth_client, create_record, monkeypatch, db_session):
         # 第二条记录：与当前记录主题相关，保证匹配候选非空
-        create_record("过去某次深夜加班后的记录，同样很疲惫。", record_date="2024-03-15")
+        history_id, _ = create_record("过去某次深夜加班后的记录，同样很疲惫。", record_date="2024-03-15")
         record_id, _ = create_record("加班到深夜，回家路上很安静，但内心有一种平静。")
 
         call_count = {"n": 0}
@@ -69,12 +69,14 @@ class TestBug2HistorySnippetsPersisted:
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert body.get("history_snippets") == [
-            {"date": "2024年3月", "excerpt": "深夜加班后的疲惫"}
+            {"record_id": history_id, "title": "", "date": "2024-03-15",
+             "excerpt": "过去某次深夜加班后的记录，同样很疲惫。", "verified": True}
         ]
 
         # 落库核对（与 TestClient 共享同一内存库会话）
         echo = db_session.query(Echo).first()
         assert echo is not None
         assert echo.history_snippets == [
-            {"date": "2024年3月", "excerpt": "深夜加班后的疲惫"}
+            {"record_id": history_id, "title": "", "date": "2024-03-15",
+             "excerpt": "过去某次深夜加班后的记录，同样很疲惫。", "verified": True}
         ]

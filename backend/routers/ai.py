@@ -31,7 +31,6 @@ from ai.harness import (
     _try_repair_truncated_json,
     _extract_keywords,
     extract_first_question,
-    _normalize_thinker_quote,
     clip_by_sentence,
 )
 from ai.prompts.registry import fill_template
@@ -39,6 +38,8 @@ from ai.hooks import HookPipeline, HookContext, create_default_pipeline
 from ai.tones import get_tone_instruction
 from ai.output import validate_output, QuestionsOutput, FollowUpOutput, SummaryOutput
 from ai.telemetry import save_outcome
+from ai.grounding import reflection_issues, without_unverified_thinker
+from ai.retrieval import source_parts
 from ai.harness import EvaluationResult
 
 router = APIRouter(prefix="/api/ai", tags=["AI"])
@@ -225,21 +226,7 @@ async def analyze_answer_v3(
     if unanswered:
         unanswered_questions = "\n".join(f"- {t}" for t in unanswered if t)
 
-    # 获取相关历史记录（summarize 模式，按时间正序）
     related_context = ""
-    if body.action == "summarize":
-        related_records = (
-            db.query(Record)
-            .filter(Record.user_id == current_user.id, Record.is_deleted == False, Record.id != record.id)
-            .order_by(Record.record_date.desc(), Record.created_at.desc(), Record.id.desc())
-            .limit(5)
-            .all()
-        )
-        related_records.reverse()
-        if related_records:
-            related_context = "\n\n---\n\n".join(
-                f"[{r.record_date or '未知日期'} {r.created_at.strftime('%H:%M') if r.created_at else ''}] {anonymize_text(r.content, sensitive_words)[:200]}" for r in related_records
-            )
 
     # Hook 前置检查：analyze 端点补齐限流与内容长度保护
     ctx = HookContext(user_id=current_user.id, request_type="analyze")
@@ -249,8 +236,11 @@ async def analyze_answer_v3(
         raise HTTPException(status_code=429, detail=ctx.abort_reason)
 
     start_time = time.monotonic()
-    user_profile = _format_user_profile_for_prompt(current_user.memory)
-    record_context = await get_record_context(record, db, sensitive_words)
+    user_profile = ""
+    # Redact complete matches before a window can split a sensitive word.
+    sources = source_parts(anonymize_text(record.content or "", sensitive_words), 6000)
+    record_context = "\n[中间内容省略]\n".join(sources)
+    sources += [anonymize_text(q["answer"], sensitive_words) for q in questions if q.get("answer")]
     filled = fill_template("analyze_answer", {
         "recordContent": record_context,
         "question": question_text,
@@ -277,9 +267,12 @@ async def analyze_answer_v3(
         disable_thinking=(body.action == "follow_up"),
     )
     parsed = validate_output(raw, FollowUpOutput if body.action == "follow_up" else SummaryOutput)
+    issues = reflection_issues(parsed, sources) if parsed else []
+    if issues:
+        parsed = None
     save_outcome(
         db, current_user.id, body.action, filled, start_time, attempts,
-        accepted=parsed is not None,
+        accepted=parsed is not None, checks=issues,
         commit=parsed is None,
         error=None if parsed else ("AI output rejected" if raw else "AI unavailable"),
     )
@@ -309,10 +302,7 @@ async def analyze_answer_v3(
     elif body.action == "summarize":
         summary = parsed["content"]
 
-        # 思想共鸣规范化：剥书名号/剥离 thinker 中的书名/缺省 is_verbatim=false
-        if summary.get("thinker_echo"):
-            normalized = _normalize_thinker_quote(summary["thinker_echo"])
-            summary["thinker_echo"] = normalized
+        summary["thinker_echo"] = None
 
         # 字数硬上限：mirror≤200 / blind_spot≤200 / thread≤120，按句边界裁剪
         for key, limit in (("mirror", 200), ("blind_spot", 200), ("thread", 120)):
@@ -339,7 +329,7 @@ def _guidance_to_response(guidance: ThinkGuidance) -> dict:
         "id": guidance.id,
         "record_id": guidance.record_id,
         "questions": guidance.questions,
-        "insight_summary": guidance.insight_summary,
+        "insight_summary": without_unverified_thinker(guidance.insight_summary),
         "harness_score": guidance.harness_score,
         "status": guidance.status,
         "created_at": fmt_datetime(guidance.created_at),

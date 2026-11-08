@@ -213,23 +213,23 @@ def test_echo_guards_all_historical_inputs(echo_sessions, monkeypatch, change, s
     assert a.query(AIEvaluation).filter_by(request_type="echo").count() == 0
 
 
-def test_echo_snapshot_survives_condensation_commit(echo_sessions, monkeypatch):
-    """A helper commit expires ORM rows; it must not replace the input baseline."""
+def test_echo_snapshot_survives_session_expiration(echo_sessions, monkeypatch):
+    """Even session expiration while waiting must not replace input versions."""
     from routers.echo import generate_echo
     a, b, user, other = echo_sessions
     a.get(Record, "r1").content = "加班以后思考工作与休息的关系。" * 200
     a.commit()
 
-    async def condense(*args, **kwargs):
-        change_record(b, other, record_id="r2")
-        return '{"essence":"思考加班与休息"}', 0
+    async def forbidden_condense(*args, **kwargs):
+        pytest.fail("Echo must use raw excerpts, not an AI-generated condensation")
 
     async def provider(messages, **kwargs):
-        # The already formatted prompt still contains the old historical text.
         assert "编辑之后的新内容" not in str(messages)
+        change_record(b, other, record_id="r2")
+        a.commit()  # Expire ORM objects while the captured prompt is in flight.
         return echo_response()
 
-    monkeypatch.setattr("ai.context.call_ai_with_retry", condense)
+    monkeypatch.setattr("ai.context.call_ai_with_retry", forbidden_condense)
     monkeypatch.setattr("routers.echo.call_ai_with_retry", provider)
     assert_conflict(generate_echo("r1", a, user))
     assert a.query(Echo).count() == 0

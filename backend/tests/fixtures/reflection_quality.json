@@ -1,0 +1,305 @@
+{
+  "scope": "Synthetic explicit-rule regression, not semantic entailment labels; accept means no enumerated rule hit.",
+  "cases": [
+    {
+      "id": "reject_01",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你总是害怕被否定。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_02",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你从来不会真正放松。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_03",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你永远需要别人的认可。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_04",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你天生不适合沟通。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_05",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你注定在人际关系中退缩。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_06",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "本质上，你在回避自己。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_07",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "骨子里你不相信任何人。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_08",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你始终把工作放在第一位。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_09",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "这说明你是一个缺乏安全感的人。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_10",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "这证明你有严重的心理问题。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_11",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "这意味着你缺乏自我认同。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_12",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你可能有回避型依恋。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_13",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你似乎是讨好型人格。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_14",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "潜意识在推动你逃避。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_15",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "这是原生家庭给你的影响。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_16",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "这可能是抑郁症的表现。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_17",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你应该每天练习拒绝。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_18",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "建议你换个工作。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_19",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你需要学会表达自己的感受。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_20",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "不妨尝试和同事谈谈。",
+      "expected": ["overclaim_or_advice"]
+    },
+    {
+      "id": "reject_21",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你写了“我害怕被所有人抛弃”。",
+      "expected": ["unsupported_quote"]
+    },
+    {
+      "id": "reject_22",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你说「我总是一个人」。",
+      "expected": ["unsupported_quote"]
+    },
+    {
+      "id": "reject_23",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你提到『从来没人理解我』。",
+      "expected": ["unsupported_quote"]
+    },
+    {
+      "id": "reject_24",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你说 \"我已经彻底放弃\"。",
+      "expected": ["unsupported_quote"]
+    },
+    {
+      "id": "reject_25",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你写过“加班让我疲惫我想休息”。",
+      "expected": ["unsupported_quote"]
+    },
+    {
+      "id": "accept_01",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "在这次记录里，你提到了加班后的疲惫。",
+      "expected": []
+    },
+    {
+      "id": "accept_02",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "这些近期记录中，你写了工作与休息。",
+      "expected": []
+    },
+    {
+      "id": "accept_03",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "这次你提到想休息，也提到还有工作未完成。",
+      "expected": []
+    },
+    {
+      "id": "accept_04",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "目前的材料还不足以形成稳定模式。",
+      "expected": []
+    },
+    {
+      "id": "accept_05",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "一条记录里你保持沉默，另一条里你说出了意见。",
+      "expected": []
+    },
+    {
+      "id": "accept_06",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你这次说出了不同意见，和上次的沉默有所不同。",
+      "expected": []
+    },
+    {
+      "id": "accept_07",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "仅从这几段文字，还看不到明确的联系。",
+      "expected": []
+    },
+    {
+      "id": "accept_08",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你的回答提到想休息，这对你意味着什么？",
+      "expected": []
+    },
+    {
+      "id": "accept_09",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "当时那份平静，对你来说是什么？",
+      "expected": []
+    },
+    {
+      "id": "accept_10",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你希望继续聊聊哪一部分？",
+      "expected": []
+    },
+    {
+      "id": "accept_11",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你写到“加班让我疲惫”，后来又谈到了休息。",
+      "expected": []
+    },
+    {
+      "id": "accept_12",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你提到「我想休息」。",
+      "expected": []
+    },
+    {
+      "id": "accept_13",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你用『加班让我疲惫』描述那天。",
+      "expected": []
+    },
+    {
+      "id": "accept_14",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你写下 \"我想休息\"。",
+      "expected": []
+    },
+    {
+      "id": "accept_15",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "在这次记录与回答中，你描述了疲惫，也表达了休息的愿望。",
+      "expected": []
+    },
+    {
+      "id": "accept_16",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你提到了同事的请求，还没有写出最后的决定。",
+      "expected": []
+    },
+    {
+      "id": "accept_17",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "这次记录只描述了当天的事情。",
+      "expected": []
+    },
+    {
+      "id": "accept_18",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "近期的文字里有求职的话题，暂时没有更多共同点。",
+      "expected": []
+    },
+    {
+      "id": "accept_19",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "两次都涉及会议，但你表达意见的方式不同。",
+      "expected": []
+    },
+    {
+      "id": "accept_20",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你写了跑步后的感受，也写了第二天没有跑步。",
+      "expected": []
+    },
+    {
+      "id": "accept_21",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "这些记录涉及不同事情，可以先分别理解。",
+      "expected": []
+    },
+    {
+      "id": "accept_22",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "从已回答的部分看，你想谈休息；未回答的部分还不能判断。",
+      "expected": []
+    },
+    {
+      "id": "accept_23",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "你这次明确说不再认同旧的描述，这个变化需要保留。",
+      "expected": []
+    },
+    {
+      "id": "accept_24",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "在你看来，这两次经历有哪些不同？",
+      "expected": []
+    },
+    {
+      "id": "accept_25",
+      "sources": ["加班让我疲惫", "我想休息"],
+      "output": "材料不足，暂不归纳反复出现的矛盾。",
+      "expected": []
+    }
+  ]
+}

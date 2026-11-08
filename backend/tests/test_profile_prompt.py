@@ -1,17 +1,17 @@
 """
 test_profile_prompt.py — 用户画像 prompt（profile_update）golden 测试
 
-覆盖：v2.0 为当前主力、v1.0 仍可取（回滚能力）、variables 三同步、
+覆盖：v3.0 为当前主力、v1.0 仍可取（回滚能力）、variables 三同步、
 Jinja2 渲染无缺失变量、输出 JSON 结构声明与路由解析一致
 """
 from ai.prompts.registry import get_latest, get_version, fill_template
 
 
 class TestProfilePromptVersion:
-    def test_latest_is_v2(self):
+    def test_latest_is_v3(self):
         t = get_latest("profile_update")
         assert t is not None
-        assert t.version == "2.0"
+        assert t.version == "3.0"
 
     def test_v1_kept_for_rollback(self):
         t = get_version("profile_update", "1.0")
@@ -40,7 +40,7 @@ class TestProfilePromptRender:
             "toneInstruction": "语气温柔",
         })
         assert filled is not None
-        assert filled.template_version == "2.0"
+        assert filled.template_version == "3.0"
         system = filled.messages[0]["content"]
         user = filled.messages[1]["content"]
         # 变量已插值

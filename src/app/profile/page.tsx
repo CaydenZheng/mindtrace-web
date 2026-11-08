@@ -107,6 +107,9 @@ export default function ProfilePage() {
         </header>
 
         <div className="max-w-2xl mx-auto px-4 py-8 space-y-8">
+          <p className="text-xs text-[var(--muted-foreground)] mt-2">
+            基于近期记录的暂时观察，可以纠正，不是人格定论。
+          </p>
           {/* 刷新按钮 */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -224,7 +227,7 @@ export default function ProfilePage() {
                 {mental.typical_patterns?.length > 0 && (
                   <div className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-4 border border-[var(--border)]">
                     <p className="text-xs text-[var(--muted-foreground)] mb-2">
-                      典型模式
+                      近期观察到的模式
                     </p>
                     <ul className="space-y-1.5">
                       {mental.typical_patterns.map((p: string, i: number) => (

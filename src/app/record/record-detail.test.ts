@@ -189,6 +189,56 @@ async function renderPage() {
   );
 }
 
+it("回响只展示可核对原文并链接原记录，隐藏旧伪片段和思想家引用", async () => {
+  mocks.echo.mockResolvedValue([
+    {
+      echo_content: "AI 提出的谨慎联系",
+      thinker_quote: { thinker: "未经核验的作者", quote: "不能展示的名言" },
+      history_snippets: [
+        {
+          record_id: "history-1",
+          date: "2026-08-01",
+          title: "历史标题",
+          excerpt: "服务器核对的连续原文",
+          verified: true,
+        },
+        { record_id: "fake", date: "1900", excerpt: "模型伪造的历史片段" },
+      ],
+    },
+  ]);
+  mocks.guidance.mockResolvedValue([
+    {
+      ...guidance[0],
+      insight_summary: {
+        mirror: "本次材料的观察",
+        thread: "值得核对的问题？",
+        thinker_echo: { thinker: "旧作者", quote: "旧总结名言" },
+      },
+    },
+  ]);
+  await renderPage();
+  expect(container.textContent).toContain("服务器核对的连续原文");
+  expect(
+    container.querySelector('a[href="/record/history-1"]')?.textContent,
+  ).toContain("历史标题");
+  expect(container.textContent).not.toContain("模型伪造的历史片段");
+  expect(container.textContent).not.toContain("不能展示的名言");
+  expect(container.textContent).not.toContain("旧总结名言");
+  expect(container.textContent).toContain("值得继续想的问题");
+});
+
+it("历史来源缺失时明确提示，不把旧模型片段渲染为原文", async () => {
+  mocks.echo.mockResolvedValue([
+    {
+      echo_content: "旧回响",
+      history_snippets: [{ excerpt: "不可核对的片段" }],
+    },
+  ]);
+  await renderPage();
+  expect(container.textContent).toContain("暂无可核对的历史原文");
+  expect(container.textContent).not.toContain("不可核对的片段");
+});
+
 it("切换到无 AI 数据的记录时清掉旧问题、回答和回响", async () => {
   await renderPage();
   expect(container.textContent).toContain("旧问题内容");

@@ -18,6 +18,7 @@ from schemas.think_guidance import ThinkGuidanceOut, AnswerRequest, SummarizeReq
 from middleware.auth import get_current_user
 from utils import fmt_datetime
 from concurrency import update_guidance
+from ai.grounding import without_unverified_thinker
 
 router = APIRouter(prefix="/api/think-guidance", tags=["思考引导"])
 
@@ -28,7 +29,7 @@ def _to_out(t: ThinkGuidance) -> ThinkGuidanceOut:
         record_id=t.record_id,
         user_id=t.user_id,
         questions=t.questions or [],
-        insight_summary=t.insight_summary,
+        insight_summary=without_unverified_thinker(t.insight_summary),
         harness_score=t.harness_score or 0.0,
         status=t.status or "pending",
         created_at=fmt_datetime(t.created_at),

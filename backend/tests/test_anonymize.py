@@ -143,7 +143,7 @@ class TestAnonymizePipeline:
                 return '{"keywords": ["加班", "深夜"]}', 0
             return (
                 '{"connection": "你今天写加班后的平静，和过去深夜的疲惫遥相呼应。", '
-                '"history_snippets": null, "thinker_echo": null, "selected_indices": [0]}',
+                '"history_snippets": null, "thinker_echo": null, "selected_indices": [1]}',
                 0,
             )
 

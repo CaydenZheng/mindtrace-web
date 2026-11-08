@@ -8,11 +8,14 @@ from models.fault_snapshot import FaultSnapshot
 
 
 def save_outcome(db, user_id, request_type, filled, started, retries=0,
-                 *, evaluation=None, accepted=True, fallback=False, error=None, commit=True):
+                 *, evaluation=None, accepted=True, fallback=False, error=None, commit=True, checks=None):
     details = evaluation.details.to_dict() if evaluation else {
         "scope": "structure_and_safety_only",
         "accepted": accepted,
     }
+    if checks is not None:
+        details.update({"scope": "structure_safety_and_explicit_rules", "checks": checks,
+                        "semantic_quality_verified": False})
     db.add(AIEvaluation(
         id=str(uuid.uuid4()), user_id=user_id, request_type=request_type,
         template_name=filled.template_name if filled else "",
