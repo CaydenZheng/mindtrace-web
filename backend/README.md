@@ -1,91 +1,47 @@
 # MindTrace Backend API
 
-FastAPI 自建后端，替换腾讯云 CloudBase BaaS。
+FastAPI + SQLAlchemy，数据库仅 SQLite。当前接口以 `/docs` 中的 OpenAPI 为准。
 
-## 快速开始
+## 本地启动
 
-```bash
+```sh
 cd backend
-pip install -r requirements.txt
-cp .env .env.local  # 编辑你的配置
-alembic upgrade head  # 创建数据库表
-uvicorn main:app --reload
+python -m pip install -r requirements-dev.txt
+cp .env.example .env
+# 填入 JWT_SECRET、AI_API_KEY，确认 DATABASE_URL
+python -m alembic upgrade head
+python -m uvicorn main:app --reload
 ```
 
-访问 http://localhost:8000/docs 查看 Swagger API 文档。
+`JWT_SECRET` 无默认值，缺失时拒绝启动。`AI_API_KEY` 缺失时 AI 接口返回 503。
+`DATABASE_URL` 默认 `sqlite:///./mindtrace.db`。推荐模型配置见 `.env.example`。
 
-## 环境变量
+## 当前业务入口
 
-| 变量 | 说明 | 默认值 |
-|------|------|--------|
-| `DATABASE_URL` | 数据库连接串 | `sqlite:///./mindtrace.db` |
-| `JWT_SECRET` | JWT 签名密钥 | `dev-secret-change-in-production` |
-| `AI_API_KEY` | DeepSeek API Key | (空) |
-| `AI_BASE_URL` | AI API 地址 | `https://api.deepseek.com/v1` |
-| `AI_MODEL` | AI 模型名 | `deepseek-chat` |
-| `CORS_ORIGINS` | 前端跨域来源 | `http://localhost:3000` |
+| 路径                                    | 用途                              |
+| --------------------------------------- | --------------------------------- |
+| `/api/auth`                             | 注册、登录、账户、偏好和导出      |
+| `/api/records`                          | 记录 CRUD、按日查询、按月日历计数 |
+| `/api/think-guidance`                   | 引导查询、回答保存                |
+| `/api/ai/generate-questions`            | 生成问题                          |
+| `/api/ai/analyze-answer`                | 追问和总结                        |
+| `/api/echo`                             | 回响查询与生成                    |
+| `/api/profile`                          | 画像查询、编辑和刷新              |
+| `/api/memory`                           | 记忆压缩及查询                    |
+| `/api/ai/evaluations`、`/api/ai/faults` | 当前用户的评估和故障信息          |
+| `/api/health`                           | 数据库异常返回 503                |
 
-## API 端点
+回答及 AI 派生结果通过版本条件更新。等待期间数据变化会返回 409，客户端应刷新后重试；不得把它当作已保存。部署新版本前必须执行迁移，新增版本列会给既有记录初始化默认值。
 
-### 认证
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| POST | `/api/auth/register` | 用户注册 |
-| POST | `/api/auth/login` | 用户登录 |
-| GET | `/api/auth/me` | 获取当前用户信息 |
+AI 上下文会发送给配置的服务商，敏感词替换不保证识别所有个人信息。服务商留存与训练政策以其协议为准。Sentry 是可选第三方监控，启用后只发送经过白名单清洗的诊断信息。
 
-### 日记
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| GET | `/api/diaries` | 获取所有日记 |
-| POST | `/api/diaries` | 创建日记 |
-| GET | `/api/diaries/{id}` | 获取单条 |
-| PUT | `/api/diaries/{id}` | 更新日记 |
-| DELETE | `/api/diaries/{id}` | 删除日记 |
+## 验证与备份
 
-### 思考记录
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| GET | `/api/thinking` | 获取所有思考记录 |
-| POST | `/api/thinking` | 创建思考记录 |
-| PUT | `/api/thinking/{id}` | 更新思考记录 |
+```sh
+python -m pytest -q
+# 在仓库根目录执行；明确数据库来源和路径
+./backup.sh local backend/mindtrace.db
+./backup.sh docker
+```
 
-### 每日总结
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| GET | `/api/summaries?date=YYYY-MM-DD` | 查询总结 |
-| POST | `/api/summaries` | 创建/更新总结（按日期 upsert） |
-| PUT | `/api/summaries/{id}` | 更新总结 |
-
-### AI
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| POST | `/api/ai/generate` | 生成反思问题 |
-| POST | `/api/ai/analyze` | 分析用户回答 |
-| GET | `/api/ai/hooks` | 列出 Hook 状态 |
-| POST | `/api/ai/hooks/toggle` | 开关 Hook |
-| GET | `/api/ai/evaluations` | AI 评估记录 |
-| GET | `/api/ai/faults` | 故障快照列表 |
-
-### 记忆
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| POST | `/api/memory/compress` | 压缩对话历史为用户画像 |
-| GET | `/api/memory/profile` | 获取用户画像 |
-
-### 其他
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| GET | `/api/settings` | 获取/创建设置 |
-| PUT | `/api/settings` | 更新设置 |
-| GET | `/api/reminders` | 获取提醒配置 |
-| PUT | `/api/reminders` | 更新提醒配置 |
-| GET | `/api/feedback` | 获取反馈列表 |
-| POST | `/api/feedback` | 提交反馈 |
-
-## 架构亮点
-
-- **Hook 管线**: 可插拔的 PreHook/PostHook/ErrorHook 架构，支持频率限制、内容校验、安全过滤、故障快照
-- **Harness 评估**: AI 输出质量自动评分（white/gray/black 三级），带兜底降级
-- **记忆压缩**: 对话历史 → 50 字用户画像，注入 system prompt 实现个性化
-- **Agent 循环**: 支持 ask/analyze/summarize/done 多轮对话流程
+备份使用 SQLite 在线快照。恢复时停止后端、保留旧库及其 WAL/SHM，避免混用新主文件与旧日志。完整恢复说明见根目录 README。

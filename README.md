@@ -7,7 +7,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
   <a href="https://github.com/CaydenZheng/mindtrace-web/actions"><img src="https://img.shields.io/github/actions/workflow/status/CaydenZheng/mindtrace-web/ci.yml" alt="CI"></a>
-  <img src="https://img.shields.io/badge/tests-97%20passed-brightgreen" alt="Tests: 97 passed">
+  <img src="https://img.shields.io/badge/tests-regression%20suite-brightgreen" alt="Tests: regression suite">
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs Welcome"></a>
 </p>
 
@@ -17,7 +17,7 @@ MindTrace 是一款**本地优先、全开源**的 AI 随记与自我洞察工�
 
 ## 核心特性
 
-- **隐私原生，数据完全自持**：所有记录存储于本地 SQLite 单文件，备份即复制文件；AI 调用支持敏感词脱敏，API 凭证全程隔离，AI 调用仅临时传输必要文本，无数据留存
+- **本地存储与可选脱敏**：记录存储于本地 SQLite，使用 `backup.sh` 创建在线一致性快照；AI 调用会向服务商发送必要上下文，支持自填敏感词替换。服务商的数据留存与训练政策以其协议为准
 - **极致克制，回归记录本质**：无广告、无会员、无打卡推送、无社交功能，空白编辑器只为真实思考时刻服务，让内容成为唯一视觉焦点
 - **镜子式 AI 辅助洞察**：内置思考引导、洞察总结、追问、回响、用户画像五大能力，所有输出经过质量兜底机制校验，稳定可靠
 - **全栈开源，高度可塑**：提供 Docker 一键部署方案，完整源码与标准化开发文档开放；内置 Skills 与 AGENT 开发体系，支持自由定制与二次开发
@@ -86,20 +86,20 @@ MindTrace 是一款**本地优先、全开源**的 AI 随记与自我洞察工�
 
 ## 🏗 技术栈
 
-| 层级   | 技术                                                                |
-| ------ | ------------------------------------------------------------------- |
-| 前端   | Next.js 14 (App Router) + TypeScript + Tailwind CSS，端口 3000      |
-| 后端   | FastAPI + SQLAlchemy + Alembic，端口 8000，Swagger `/docs`          |
-| 数据库 | SQLite（**唯一数据形态**，Docker 部署数据落 volume，备份=复制文件） |
-| 鉴权   | JWT（HS256），bcrypt 密码哈希                                       |
-| AI     | DeepSeek `deepseek-v4-flash`（思考模式推理模型），OpenAI 兼容 API   |
-| 监控   | Sentry 错误监控（前端，生产启用）                                   |
+| 层级   | 技术                                                                                 |
+| ------ | ------------------------------------------------------------------------------------ |
+| 前端   | Next.js 16 (App Router) + TypeScript + Tailwind CSS，端口 3000                       |
+| 后端   | FastAPI + SQLAlchemy + Alembic，端口 8000，Swagger `/docs`                           |
+| 数据库 | SQLite（**唯一数据形态**，Docker 部署数据落 volume，备份使用 SQLite 在线一致性快照） |
+| 鉴权   | JWT（HS256），bcrypt 密码哈希                                                        |
+| AI     | DeepSeek `deepseek-v4-flash`（思考模式推理模型），OpenAI 兼容 API                    |
+| 监控   | Sentry 错误监控（前端，生产启用）                                                    |
 
 ## 🏗 架构
 
 ```
 ┌──────────────────────┐        ┌──────────────────────────────┐        ┌─────────────┐
-│  前端 Next.js 14      │  HTTP  │  后端 FastAPI                 │  SQL   │  数据库      │
+│  前端 Next.js 16      │  HTTP  │  后端 FastAPI                 │  SQL   │  数据库      │
 │  src/app/*           │───────▶│  routers/ (业务+AI 入口)       │──────▶│             │
 │  src/lib/api-client  │  JWT   │  ai/ (AI 管线)                │        │  SQLite     │
 │  端口 3000           │        │  端口 8000 (/docs)            │        │             │
@@ -162,27 +162,29 @@ docker compose up -d --build
 
 **验证环境可用**：注册账号 → 写一条记录 → 详情页点「生成思考引导」→ 正常返回 1-3 个反思问题即为可用。
 
-**你的数据在哪**：SQLite 文件位于 Docker volume `mindtrace_data`（容器内 `/data/mindtrace.db`），重启/升级不丢数据；**备份 = 复制这一个文件**（见下节）。
+**你的数据在哪**：SQLite 文件位于 Docker volume `mindtrace_data`（容器内 `/data/mindtrace.db`），重启/升级不丢数据；**运行中的数据库使用在线一致性快照备份**（见下节）。
 
 ## 🐳 备份与升级
 
 ```bash
 # 备份（默认到 backups/，可交互式选择 AES-256 加密）
-./backup.sh
+./backup.sh docker
+# 本地库必须明确指定路径（与实际 DATABASE_URL 对应）
+./backup.sh local backend/mindtrace.db
 
 # 升级（git pull → 重建镜像 → 自动迁移 → 健康检查）
 ./upgrade.sh
 ```
 
-**恢复**（从备份文件 `backups/mindtrace-<时间戳>.db`）：
+**恢复**：先在独立目录检查备份的 `PRAGMA integrity_check` 和记录数量/数据来源；加密文件先用 `openssl enc -d -aes-256-cbc -pbkdf2` 解密。停止后端并确认所有数据库连接关闭，把当前库及残留 `-wal`、`-shm` 一起移到保留目录，之后再放入恢复库。不要用新主文件配旧 WAL。Docker 库位于 volume 中的 `/data/mindtrace.db`，本地库路径以 `DATABASE_URL` 为准。重启前后均检查完整性与关键数据；恢复失败时保持服务停止并使用保留的旧库回退。
 
-```bash
-docker compose stop backend
-docker compose cp backups/mindtrace-<时间戳>.db backend:/data/mindtrace.db
-docker compose start backend
-```
+Docker 模式下，daemon 不可达、容器停止或备份命令失败均会退出，不会切换到本地开发库。默认反向代理只信任 Nginx 在独立网络中的固定地址，并覆盖外部传入的转发头；网段冲突时同时修改 `.env.example` 中的三个 `PROXY_*` 设置。公网部署需在入口配置 HTTPS。
 
-## 💻 本地开发（可选，需要 node + python）
+可选 Sentry 只发送白名单诊断信息；请求正文、凭证、上下文和 breadcrumb 会被移除，局部变量采集、性能事件和浏览器会话回放已关闭。
+
+## 💻 本地开发（Node.js 24 LTS + Python 3.11）
+
+前端使用 Next.js 16.4.5、React 19；升级后执行 `npm ci`。后端新增并发版本列，启动前运行 `python -m alembic upgrade head`，不要直接启动旧数据库。
 
 ```bash
 # 1. 后端
@@ -236,7 +238,7 @@ mindtrace-web/
 ├── docker-compose.yml       # frontend + backend + nginx 一键部署（SQLite 卷持久化）
 ├── nginx.conf               # / → 前端 3000，/api/、/docs → 后端 8000
 ├── setup.sh                 # 初始化：生成 JWT_SECRET + 校验 AI_API_KEY
-├── backup.sh                # SQLite 备份（复制文件，可选加密）
+├── backup.sh                # SQLite 在线快照（显式来源，可选加密）
 ├── upgrade.sh               # 升级：pull → build → 自动迁移
 └── docs/                    # 项目文档（PRD / 项目说明 / ai功能 / 开发须知）
 ```
