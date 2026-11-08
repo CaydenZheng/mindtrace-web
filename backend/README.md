@@ -62,6 +62,14 @@ python -m pytest -q
 
 备份使用 SQLite 在线快照。恢复时停止后端、保留旧库及其 WAL/SHM，避免混用新主文件与旧日志。完整恢复说明见根目录 README。
 
+## 画像保留与遗忘
+
+手动 PUT /api/profile 写入的字段记入 memory JSON 的 manual_fields，AI 刷新及记忆压缩不会静默覆盖。显式空字符串/mental_model=null 也可作为手动内容保留。传 reset_manual_fields（trait_description / mental_model）可解除保留并清空相应字段，之后可重新生成；同次请求不能对同一字段既设置又解除保留。
+
+修改记录正文或日期、删除记录时，在相同 SQLite 写事务内清除所有非手动画像字段，并标记 needs_refresh；标题修改不触发清除。没有可靠的逐字段来源历史，因此采用整体清除 AI 部分，避免漏掉旧来源。刷新只用现存最近 20 条记录及手动保留字段，不继续累计旧 AI 画像；等待期间修改/删除或手动纠正仍由 data_revision 拒绝过期发布。旧画像没有来源标记，按非手动内容处理；需要保留的历史人工描述须先编辑保存。手动内容不会因删记录自动遗忘，需由用户编辑或解除保留。
+
+本轮无 schema 迁移，前后端需一起更新。新增 JSON 元数据只有新版代码遵守，回滚旧代码可能丢失手动保留/遗忘语义。
+
 ## 依赖审计
 
 CI 安装 pip-audit 2.10.1 后执行 `python -m pip_audit -r requirements-dev.txt --progress-spinner off`，前端执行完整 `npm audit --audit-level=moderate --registry=https://registry.npmjs.org`。审计反映公告库当时结果，不等于无未知漏洞。
@@ -83,4 +91,4 @@ python -m pytest -q tests/test_grounded_reflection.py
 
 召回集是 40 个人工场景，开发集 26、留出集 14；适用于本地回归，不是生产分布或独立评测。另有 50 条明确推断和引文规则样例；接受仅表示未命中所列规则，不能证明转述的语义真实性。真实模型还需查看完整输出，分别核对事实依据、推断强度、建议、引用、反例及“打算/实际”的区别。
 
-阶段 B 无新增迁移；部署时同步更新前后端。手工画像保留、删除后的画像遗忘、生成问题 3.2 的完整语义评测仍属于后续任务。
+阶段 B 无新增迁移；部署时同步更新前后端。手工画像保留与记录变化后的清理规则见上文；生成问题 3.2 的完整语义评测仍属于后续任务。
