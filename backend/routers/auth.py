@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
+from sqlalchemy import update
 from passlib.context import CryptContext
 
 from database import get_db
@@ -28,7 +29,11 @@ from utils import fmt_datetime
 
 router = APIRouter(prefix="/api/auth", tags=["认证"])
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+pwd_context = CryptContext(
+    schemes=["pbkdf2_sha256", "bcrypt"],
+    deprecated=["bcrypt"],
+    pbkdf2_sha256__default_rounds=600_000,
+)
 
 
 def hash_password(password: str) -> str:
@@ -36,7 +41,10 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return pwd_context.verify(plain, hashed)
+    try:
+        return pwd_context.verify(plain, hashed)
+    except (ValueError, TypeError):
+        return False
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(rate_limit_auth)])
@@ -93,6 +101,20 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
             status_code=status.HTTP_403_FORBIDDEN,
             detail="账户已被禁用",
         )
+
+    # Legacy bcrypt cannot recover a suffix beyond 72 UTF-8 bytes. A successful
+    # legacy login binds the complete supplied password to the new hash scheme.
+    # Compare-and-swap avoids restoring credentials changed by another request.
+    if pwd_context.needs_update(user.hashed_password):
+        result = db.execute(update(User).where(
+            User.id == user.id, User.hashed_password == user.hashed_password,
+            User.is_active == True,
+        ).values(hashed_password=hash_password(body.password)).execution_options(synchronize_session=False))
+        if result.rowcount != 1:
+            db.rollback()
+            raise HTTPException(409, "账号凭据已更新，请重新登录")
+        db.commit()
+        db.refresh(user)
 
     token = create_jwt_token(user.id, user.username)
 
