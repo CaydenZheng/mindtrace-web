@@ -33,6 +33,12 @@ python -m uvicorn main:app --reload
 
 回答及 AI 派生结果通过版本条件更新。等待期间数据变化会返回 409，客户端应刷新后重试；不得把它当作已保存。部署新版本前必须执行迁移，新增版本列会给既有记录初始化默认值。
 
+记录读取返回 `revision`，更新请求必须带读取时的 `revision`，过期返回 409，缺失/非法版本返回 422。客户端应保留草稿、展示最新内容并经用户核对后重试，不能自动用新版本重放旧编辑。偏好更新必须带 `expected`，内容为本次修改字段的原值（原来不存在则为 null），例如 `{"anonymize":true,"expected":{"anonymize":false}}`。不同字段在 SQLite 短事务内合并，同一字段已变化则整次返回 409，`detail.preferences` 为服务器设置。`sensitive_words` 和 `max_tokens` 各视为一个完整字段，不对列表或参数映射做隐式合并。
+
+这两项写入协议需要前后端一起更新；旧页面应刷新后继续编辑，旧的无版本/无字段原值请求不会静默写入。本轮复用已有版本列，无新增 schema 迁移。
+
+新密码使用 PBKDF2-HMAC-SHA256（600,000 轮、随机盐），按完整输入验证，保留 6–128 字符接口范围。已有 bcrypt 哈希验证成功后，以条件更新升级为本次输入的完整密码哈希，不覆盖并发变更的凭据。旧 bcrypt 哈希无法恢复超过 72 个 UTF-8 字节的尾部：首次升级前仍按旧语义验证，成功升级后以该次完整输入为准。升级后的账户需要支持新方案的代码验证，不能直接回滚到只支持 bcrypt 的旧代码。
+
 AI 上下文会发送给配置的服务商，敏感词替换不保证识别所有个人信息。服务商留存与训练政策以其协议为准。Sentry 是可选第三方监控，启用后只发送经过白名单清洗的诊断信息。
 
 ## 验证与备份
@@ -45,3 +51,20 @@ python -m pytest -q
 ```
 
 备份使用 SQLite 在线快照。恢复时停止后端、保留旧库及其 WAL/SHM，避免混用新主文件与旧日志。完整恢复说明见根目录 README。
+
+## 回响与反思质量回归
+
+当前模板为 echo 2.0、analyze_answer 3.1、profile_update 3.0，旧版本保留。回响原文由服务器核对并返回 `record_id/title/date/excerpt/verified`；`verified` 只说明摘录来自当前用户的现存记录，不代表 AI 联系已获语义验证。未经来源核验的思想家引用停止生成和展示。
+
+在 backend 目录运行：
+
+```sh
+python evaluate_retrieval.py --baseline
+python evaluate_retrieval.py --split development
+python evaluate_retrieval.py --split holdout
+python -m pytest -q tests/test_grounded_reflection.py
+```
+
+召回集是 40 个人工场景，开发集 26、留出集 14；适用于本地回归，不是生产分布或独立评测。另有 50 条明确推断和引文规则样例；接受仅表示未命中所列规则，不能证明转述的语义真实性。真实模型还需查看完整输出，分别核对事实依据、推断强度、建议、引用、反例及“打算/实际”的区别。
+
+阶段 B 无新增迁移；部署时同步更新前后端。手工画像保留、删除后的画像遗忘、生成问题 3.2 的完整语义评测仍属于后续任务。

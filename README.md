@@ -74,7 +74,7 @@ MindTrace 是一款**本地优先、全开源**的 AI 随记与自我洞察工�
 
 | 功能     | 说明                                                     |
 | -------- | -------------------------------------------------------- |
-| 编辑记录 | 修改后可选择「保留」或「清空并重新生成」关联的引导与回响 |
+| 编辑记录 | 保存时校验读取版本；引导可保留或清空，受影响回响自动失效 |
 | 全文搜索 | 关键词检索全部历史记录                                   |
 
 ### 数据与账户
@@ -91,7 +91,7 @@ MindTrace 是一款**本地优先、全开源**的 AI 随记与自我洞察工�
 | 前端   | Next.js 16 (App Router) + TypeScript + Tailwind CSS，端口 3000                       |
 | 后端   | FastAPI + SQLAlchemy + Alembic，端口 8000，Swagger `/docs`                           |
 | 数据库 | SQLite（**唯一数据形态**，Docker 部署数据落 volume，备份使用 SQLite 在线一致性快照） |
-| 鉴权   | JWT（HS256），bcrypt 密码哈希                                                        |
+| 鉴权   | JWT（HS256），PBKDF2-SHA256 密码哈希（旧 bcrypt 登录后升级）                         |
 | AI     | DeepSeek `deepseek-v4-flash`（思考模式推理模型），OpenAI 兼容 API                    |
 | 监控   | Sentry 错误监控（前端，生产启用）                                                    |
 
