@@ -90,3 +90,46 @@ def test_search_pagination_is_stable_scoped_and_literal(auth_client, db_session)
         assert [r['id'] for r in response.json()] == [expected]
         assert response.headers['X-Total-Count'] == '1'
     assert auth_client.get('/api/records', params={'record_date': '2026-02-29'}).status_code == 422
+
+
+@pytest.mark.parametrize('format', ['json', 'md', 'txt'])
+def test_export_summary_completeness_and_owner_scope(auth_client, create_record, db_session, format):
+    rid, _ = create_record('唯一正文标记', title='唯一标题标记')
+    rid2, _ = create_record('第二条正文')
+    user = db_session.query(User).one()
+    summary = {'mirror': '镜面首行\n镜面次行', 'blind_spot': '唯一盲点标记', 'thread': '唯一开放问题？',
+               'thinker_echo': {'thinker': '旧作者', 'quote': '旧未核验引文'}}
+    db_session.add_all([
+        ThinkGuidance(id='summary1', user_id=user.id, record_id=rid, questions=[{
+            'text': '唯一问题标记', 'answer': '唯一回答标记', 'follow_up': '唯一追问标记',
+        }], insight_summary=summary),
+        ThinkGuidance(id='summary2', user_id=user.id, record_id=rid, questions=[], insight_summary={'mirror': '另一份总结'}),
+        ThinkGuidance(id='summary3', user_id=user.id, record_id=rid2, questions=[], insight_summary={'thread': '第二记录问题？'}),
+        ThinkGuidance(id='none', user_id=user.id, record_id=rid2, questions=[], insight_summary=None),
+        ThinkGuidance(id='empty', user_id=user.id, record_id=rid2, questions=[], insight_summary={'mirror': '', 'thread': None}),
+        ThinkGuidance(id='legacy', user_id=user.id, record_id=rid2, questions=[], insight_summary='旧格式字符串'),
+        Echo(id='export-echo', user_id=user.id, record_id=rid, echo_content='唯一回响标记'),
+        User(id='export-other', username='export-other', hashed_password='unused'),
+        Record(id='other-record', user_id='export-other', content='他人正文不能出现'),
+        ThinkGuidance(id='other-summary', user_id='export-other', record_id='other-record',
+                      questions=[], insight_summary={'mirror': '他人总结不能出现'}),
+    ])
+    db_session.commit()
+    response = auth_client.get('/api/auth/export', params={'format': format})
+    assert response.status_code == 200, response.text
+    if format == 'json':
+        payload = response.json()
+        assert next(g for g in payload['think_guidances'] if g['id'] == 'summary1')['insight_summary'] == summary
+        text = str(payload)
+    else:
+        text = response.text
+        for marker in ['唯一正文标记', '唯一标题标记', '唯一问题标记', '唯一回答标记', '唯一追问标记',
+                       '镜面首行\n镜面次行', '唯一盲点标记', '唯一开放问题？', '另一份总结', '第二记录问题？', '唯一回响标记']:
+            assert text.count(marker) == 1
+        assert text.count('洞察总结') == 3
+        assert '旧未核验引文' not in text and '旧格式字符串' not in text
+        assert 'None' not in text and '{}' not in text
+        assert text.index('另一份总结') < text.index('第二条正文') < text.index('第二记录问题？')
+    assert '他人正文不能出现' not in text and '他人总结不能出现' not in text
+    db_session.expire_all()
+    assert db_session.get(ThinkGuidance, 'summary1').insight_summary == summary

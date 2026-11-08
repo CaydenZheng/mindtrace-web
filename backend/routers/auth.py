@@ -239,6 +239,19 @@ def _row_to_dict(obj) -> dict:
     return result
 
 
+def _summary_sections(summary) -> list:
+    """Readable exports share the displayed summary fields; JSON stays lossless.
+
+    Legacy thinker quotes have no verified source and are not republished here.
+    """
+    if not isinstance(summary, dict):
+        return []
+    return [(label, summary[key]) for key, label in (
+        ("mirror", "我看见"), ("blind_spot", "可能没注意到的"),
+        ("thread", "值得继续想的问题"),
+    ) if isinstance(summary.get(key), str) and summary[key].strip()]
+
+
 def _build_markdown(data: dict) -> str:
     """生成 Markdown 格式导出（人可读的日记归档）"""
     lines = [
@@ -271,6 +284,11 @@ def _build_markdown(data: dict) -> str:
                 if q.get("follow_up"):
                     lines.append(f"  - 追问：{q['follow_up']}")
             lines.append("")
+            summary = _summary_sections(g.get("insight_summary"))
+            if summary:
+                lines.extend(["### 洞察总结", ""])
+                for label, text in summary:
+                    lines.extend([f"#### {label}", "", text, ""])
 
         for e in echos_by_record.get(r["id"], []):
             if e.get("echo_content"):
@@ -312,6 +330,11 @@ def _build_txt(data: dict) -> str:
                 if q.get("follow_up"):
                     lines.append(f"  追问：{q['follow_up']}")
             lines.append("")
+            summary = _summary_sections(g.get("insight_summary"))
+            if summary:
+                lines.append("[洞察总结]")
+                for label, text in summary:
+                    lines.extend([f"{label}：", text, ""])
         for e in echos_by_record.get(r["id"], []):
             if e.get("echo_content"):
                 lines.append("[回响]")

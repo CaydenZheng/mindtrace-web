@@ -614,6 +614,10 @@ export default function SettingsPage() {
                 </button>
               ))}
             </div>
+            <p className="mt-2 text-xs text-[var(--muted-foreground)]">
+              Markdown/TXT
+              包含正文、问答、洞察总结和回响正文；完整数据归档请选择 JSON。
+            </p>
             <button
               onClick={handleDeleteAccount}
               className="mt-2 w-full py-2.5 rounded-xl border border-red-200 text-red-500 text-sm
