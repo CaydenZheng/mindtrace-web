@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
-from sqlalchemy import update
+from sqlalchemy import select, update
 from passlib.context import CryptContext
 
 from database import get_db
@@ -150,23 +150,42 @@ def update_preferences(
     current_user: User = Depends(get_current_user),
 ):
     """更新用户偏好设置（AI 语气、自动引导开关、脱敏选项）"""
-    prefs = dict(current_user.preferences or {})
+    changes = {}
     if body.ai_tone is not None:
-        prefs["ai_tone"] = body.ai_tone
+        changes["ai_tone"] = body.ai_tone
     if body.auto_guidance is not None:
-        prefs["auto_guidance"] = body.auto_guidance
+        changes["auto_guidance"] = body.auto_guidance
     if body.anonymize is not None:
-        prefs["anonymize"] = body.anonymize
+        changes["anonymize"] = body.anonymize
     if body.sensitive_words is not None:
-        prefs["sensitive_words"] = normalize_words(body.sensitive_words)
+        changes["sensitive_words"] = normalize_words(body.sensitive_words)
     if body.max_tokens is not None:
         # 只接受五主功能 key，值钳制在安全范围，非法项丢弃
         normalized = {}
         for k, v in (body.max_tokens or {}).items():
             if k in TOKEN_LIMITS and isinstance(v, (int, float)):
                 normalized[k] = max(TOKEN_MIN, min(TOKEN_MAX, int(v)))
-        prefs["max_tokens"] = normalized
-    current_user.preferences = prefs
+        changes["max_tokens"] = normalized
+    # Acquire the SQLite write lock before reading the JSON column directly.
+    # Never merge from the authenticated ORM object's potentially stale snapshot.
+    result = db.execute(update(User).where(
+        User.id == current_user.id, User.is_active == True,
+    ).values(updated_at=User.updated_at).execution_options(synchronize_session=False))
+    if result.rowcount != 1:
+        db.rollback()
+        raise HTTPException(409, "账号状态已变化，请重新登录")
+    prefs = dict(db.execute(select(User.preferences).where(User.id == current_user.id)).scalar_one() or {})
+    if any(prefs.get(key) != body.expected[key] for key in changes):
+        db.rollback()
+        raise HTTPException(409, detail={
+            "code": "preferences_conflict",
+            "message": "设置已在其他页面修改，本次未保存，请核对后重试",
+            "preferences": prefs,
+        })
+    prefs.update(changes)
+    db.execute(update(User).where(User.id == current_user.id).values(
+        preferences=prefs, updated_at=datetime.now(timezone.utc),
+    ).execution_options(synchronize_session=False))
     db.commit()
     db.refresh(current_user)
     return UserOut(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, LogOut, Download, Trash2 } from "lucide-react";
 import { AuthGuard } from "@/app/components/AuthGuard";
@@ -26,6 +26,8 @@ export default function SettingsPage() {
   const [wordInput, setWordInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const savedPreferences = useRef<Record<string, any>>({});
+  const preferencePending = useRef(false);
   const [editingField, setEditingField] = useState<
     "username" | "nickname" | null
   >(null);
@@ -48,6 +50,7 @@ export default function SettingsPage() {
         ]);
         setUser(u);
         const prefs = u.preferences || {};
+        savedPreferences.current = prefs;
         setAiTone(prefs.ai_tone || "gentle");
         setAutoGuidance(prefs.auto_guidance === true); // Q10a：默认关闭
         setAnonymize(prefs.anonymize || false);
@@ -73,20 +76,57 @@ export default function SettingsPage() {
     })();
   }, []);
 
-  const handleSave = async (field: string, value: any) => {
+  const applyPreferences = (prefs: Record<string, any>) => {
+    savedPreferences.current = prefs;
+    setAiTone(prefs.ai_tone || "gentle");
+    setAutoGuidance(prefs.auto_guidance === true);
+    setAnonymize(prefs.anonymize === true);
+    setSensitiveWords(prefs.sensitive_words || []);
+    setTokensSaved(
+      Object.fromEntries(
+        TOKEN_KEYS.map((key) => [
+          key,
+          prefs.max_tokens?.[key] ?? tokenDefaults[key] ?? TOKEN_MIN,
+        ]),
+      ),
+    );
+  };
+
+  const savePreferences = async (changes: Record<string, any>) => {
+    if (preferencePending.current || !user) return false;
+    preferencePending.current = true;
     setSaving(true);
     try {
-      await preferencesApi.update({ [field]: value });
-    } catch (err) {
-      console.error("保存失败:", err);
-      showError("保存失败，请重试");
-      // 回滚开关状态
-      if (field === "auto_guidance") setAutoGuidance(!value);
-      if (field === "anonymize") setAnonymize(!value);
+      const expected = Object.fromEntries(
+        Object.keys(changes).map((key) => [
+          key,
+          savedPreferences.current[key] ?? null,
+        ]),
+      );
+      const updated = await preferencesApi.update({ ...changes, expected });
+      applyPreferences(updated.preferences || {});
+      return true;
+    } catch (err: any) {
+      const conflict =
+        err?.status === 409 &&
+        err?.data?.detail?.code === "preferences_conflict";
+      applyPreferences(
+        conflict ? err.data.detail.preferences : savedPreferences.current,
+      );
+      showError(
+        conflict
+          ? "设置已在其他页面修改，已显示服务器设置；本次未保存，请核对后重试。"
+          : "保存失败，已恢复已保存的设置，请重试",
+      );
+      return false;
     } finally {
+      preferencePending.current = false;
       setSaving(false);
     }
   };
+
+  const handleSave = (field: string, value: any) =>
+    savePreferences({ [field]: value });
 
   const handleLogout = () => {
     clearToken();
@@ -107,9 +147,8 @@ export default function SettingsPage() {
     setTokenSaving(true);
     try {
       const diff = diffTokens(tokenDrafts, tokenDefaults);
-      await preferencesApi.update({ max_tokens: diff });
-      setTokensSaved({ ...tokenDrafts });
-      showInfo("AI 参数已保存");
+      if (await savePreferences({ max_tokens: diff }))
+        showInfo("AI 参数已保存");
     } catch (err) {
       console.error("保存 AI 参数失败:", err);
       showError("保存失败，请重试");
@@ -125,30 +164,14 @@ export default function SettingsPage() {
       setWordInput(""); // 已存在，忽略（去重）
       return;
     }
-    const prev = sensitiveWords;
-    const next = [...prev, word];
-    setSensitiveWords(next);
-    setWordInput("");
-    try {
-      await preferencesApi.update({ sensitive_words: next });
-    } catch (err) {
-      console.error("保存敏感词失败:", err);
-      setSensitiveWords(prev);
-      showError("保存失败，请重试");
-    }
+    const next = [...sensitiveWords, word];
+    if (await savePreferences({ sensitive_words: next })) setWordInput("");
   };
 
   const removeSensitiveWord = async (word: string) => {
-    const prev = sensitiveWords;
-    const next = prev.filter((w) => w !== word);
-    setSensitiveWords(next);
-    try {
-      await preferencesApi.update({ sensitive_words: next });
-    } catch (err) {
-      console.error("保存敏感词失败:", err);
-      setSensitiveWords(prev);
-      showError("保存失败，请重试");
-    }
+    await savePreferences({
+      sensitive_words: sensitiveWords.filter((w) => w !== word),
+    });
   };
 
   const startEditProfile = (field: "username" | "nickname") => {
@@ -257,206 +280,222 @@ export default function SettingsPage() {
         </header>
 
         <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
-          {/* AI 语气 */}
-          <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
-            <h3 className="text-sm font-medium text-[var(--foreground)] mb-3">
-              AI 语气风格
-            </h3>
-            <div className="grid grid-cols-2 gap-2">
-              {toneOptions.map((opt) => (
+          {!user && <p role="alert">设置加载失败，请刷新页面后重试。</p>}
+          <fieldset disabled={saving || !user} className="space-y-6">
+            {saving && (
+              <p
+                role="status"
+                className="text-xs text-[var(--muted-foreground)]"
+              >
+                正在保存设置...
+              </p>
+            )}
+            {/* AI 语气 */}
+            <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
+              <h3 className="text-sm font-medium text-[var(--foreground)] mb-3">
+                AI 语气风格
+              </h3>
+              <div className="grid grid-cols-2 gap-2">
+                {toneOptions.map((opt) => (
+                  <button
+                    key={opt.value}
+                    onClick={() => {
+                      setAiTone(opt.value);
+                      handleSave("ai_tone", opt.value);
+                    }}
+                    className={`px-4 py-3 rounded-xl text-sm border transition-all ${
+                      aiTone === opt.value
+                        ? "border-[var(--primary)] bg-[var(--primary)]/5 text-[var(--primary)] font-medium"
+                        : "border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--primary)]/30"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* 自动引导 */}
+            <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-medium text-[var(--foreground)]">
+                    自动生成思考引导
+                  </h3>
+                  <p className="text-xs text-[var(--muted-foreground)] mt-1">
+                    写完记录后自动生成 AI 反思问题
+                  </p>
+                </div>
                 <button
-                  key={opt.value}
+                  role="switch"
+                  aria-label="自动生成思考引导"
+                  aria-checked={autoGuidance}
                   onClick={() => {
-                    setAiTone(opt.value);
-                    handleSave("ai_tone", opt.value);
+                    const next = !autoGuidance;
+                    setAutoGuidance(next);
+                    handleSave("auto_guidance", next);
                   }}
-                  className={`px-4 py-3 rounded-xl text-sm border transition-all ${
-                    aiTone === opt.value
-                      ? "border-[var(--primary)] bg-[var(--primary)]/5 text-[var(--primary)] font-medium"
-                      : "border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--primary)]/30"
+                  className={`relative w-11 h-6 rounded-full transition-colors ${
+                    autoGuidance
+                      ? "bg-[var(--primary)]"
+                      : "bg-gray-300 dark:bg-[var(--switch-background)]"
                   }`}
                 >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* 自动引导 */}
-          <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-medium text-[var(--foreground)]">
-                  自动生成思考引导
-                </h3>
-                <p className="text-xs text-[var(--muted-foreground)] mt-1">
-                  写完记录后自动生成 AI 反思问题
-                </p>
-              </div>
-              <button
-                onClick={() => {
-                  const next = !autoGuidance;
-                  setAutoGuidance(next);
-                  handleSave("auto_guidance", next);
-                }}
-                className={`relative w-11 h-6 rounded-full transition-colors ${
-                  autoGuidance
-                    ? "bg-[var(--primary)]"
-                    : "bg-gray-300 dark:bg-[var(--switch-background)]"
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-[var(--card)] rounded-full shadow transition-transform ${
-                    autoGuidance ? "translate-x-5" : ""
-                  }`}
-                />
-              </button>
-            </div>
-          </section>
-
-          {/* 脱敏选项 */}
-          <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-medium text-[var(--foreground)]">
-                  发送前脱敏
-                </h3>
-                <p className="text-xs text-[var(--muted-foreground)] mt-1">
-                  将记录发给 AI 前替换你自定义的敏感词（替换为「已脱敏」）
-                </p>
-              </div>
-              <button
-                onClick={() => {
-                  const next = !anonymize;
-                  setAnonymize(next);
-                  handleSave("anonymize", next);
-                }}
-                className={`relative w-11 h-6 rounded-full transition-colors ${
-                  anonymize
-                    ? "bg-[var(--primary)]"
-                    : "bg-gray-300 dark:bg-[var(--switch-background)]"
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-[var(--card)] rounded-full shadow transition-transform ${
-                    anonymize ? "translate-x-5" : ""
-                  }`}
-                />
-              </button>
-            </div>
-            {anonymize && (
-              <div className="mt-4 space-y-3">
-                <div className="flex gap-2">
-                  <input
-                    value={wordInput}
-                    onChange={(e) => setWordInput(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && addSensitiveWord()}
-                    placeholder="输入敏感词，回车添加"
-                    className="flex-1 min-w-0 px-3 py-2 text-sm rounded-xl border border-[var(--border)] bg-[var(--input-background)] outline-none focus:border-[var(--primary)]/40"
+                  <span
+                    className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-[var(--card)] rounded-full shadow transition-transform ${
+                      autoGuidance ? "translate-x-5" : ""
+                    }`}
                   />
+                </button>
+              </div>
+            </section>
+
+            {/* 脱敏选项 */}
+            <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-medium text-[var(--foreground)]">
+                    发送前脱敏
+                  </h3>
+                  <p className="text-xs text-[var(--muted-foreground)] mt-1">
+                    将记录发给 AI 前替换你自定义的敏感词（替换为「已脱敏」）
+                  </p>
+                </div>
+                <button
+                  role="switch"
+                  aria-label="发送前脱敏"
+                  aria-checked={anonymize}
+                  onClick={() => {
+                    const next = !anonymize;
+                    setAnonymize(next);
+                    handleSave("anonymize", next);
+                  }}
+                  className={`relative w-11 h-6 rounded-full transition-colors ${
+                    anonymize
+                      ? "bg-[var(--primary)]"
+                      : "bg-gray-300 dark:bg-[var(--switch-background)]"
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-[var(--card)] rounded-full shadow transition-transform ${
+                      anonymize ? "translate-x-5" : ""
+                    }`}
+                  />
+                </button>
+              </div>
+              {anonymize && (
+                <div className="mt-4 space-y-3">
+                  <div className="flex gap-2">
+                    <input
+                      value={wordInput}
+                      onChange={(e) => setWordInput(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && addSensitiveWord()}
+                      placeholder="输入敏感词，回车添加"
+                      className="flex-1 min-w-0 px-3 py-2 text-sm rounded-xl border border-[var(--border)] bg-[var(--input-background)] outline-none focus:border-[var(--primary)]/40"
+                    />
+                    <button
+                      onClick={addSensitiveWord}
+                      className="px-3 py-2 text-sm rounded-xl bg-[var(--primary)] text-white hover:opacity-90 shrink-0"
+                    >
+                      添加
+                    </button>
+                  </div>
+                  {sensitiveWords.length === 0 ? (
+                    <p className="text-xs text-[var(--muted-foreground)]">
+                      未设置任何敏感词，开启后不会替换任何内容（系统不预设敏感词，请自行添加）
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {sensitiveWords.map((word) => (
+                        <span
+                          key={word}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-full border border-[var(--border)] bg-[var(--secondary)]/60 text-[var(--foreground)]"
+                        >
+                          {word}
+                          <button
+                            onClick={() => removeSensitiveWord(word)}
+                            className="text-[var(--muted-foreground)] hover:text-red-500 transition-colors"
+                            title="删除"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+
+            {/* AI 参数（max_tokens 调配） */}
+            {Object.keys(tokenDefaults).length > 0 && (
+              <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
+                <div className="flex items-center justify-between mb-1">
+                  <h3 className="text-sm font-medium text-[var(--foreground)]">
+                    AI 参数
+                  </h3>
                   <button
-                    onClick={addSensitiveWord}
-                    className="px-3 py-2 text-sm rounded-xl bg-[var(--primary)] text-white hover:opacity-90 shrink-0"
+                    onClick={resetTokenParams}
+                    className="text-xs text-[var(--muted-foreground)] hover:text-[var(--primary)] transition-colors"
                   >
-                    添加
+                    恢复默认
                   </button>
                 </div>
-                {sensitiveWords.length === 0 ? (
-                  <p className="text-xs text-[var(--muted-foreground)]">
-                    未设置任何敏感词，开启后不会替换任何内容（系统不预设敏感词，请自行添加）
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {sensitiveWords.map((word) => (
-                      <span
-                        key={word}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-full border border-[var(--border)] bg-[var(--secondary)]/60 text-[var(--foreground)]"
-                      >
-                        {word}
-                        <button
-                          onClick={() => removeSensitiveWord(word)}
-                          className="text-[var(--muted-foreground)] hover:text-red-500 transition-colors"
-                          title="删除"
+                <p className="text-xs text-[var(--muted-foreground)] mb-4 leading-relaxed">
+                  调节 AI
+                  思考深度与响应时间，不改变输出篇幅（各功能有字数上限）；调低可能导致输出截断
+                </p>
+                <div className="space-y-3">
+                  {TOKEN_KEYS.map((key: TokenKey) => {
+                    const value = tokenDrafts[key] ?? TOKEN_MIN;
+                    const defaultVal = tokenDefaults[key];
+                    const dirty = value !== tokensSaved[key];
+                    return (
+                      <div key={key} className="flex items-center gap-3">
+                        <span className="w-24 shrink-0 text-sm text-[var(--foreground)]">
+                          {TOKEN_LABELS[key]}
+                        </span>
+                        <input
+                          type="range"
+                          min={TOKEN_MIN}
+                          max={TOKEN_MAX}
+                          step={TOKEN_STEP}
+                          value={value}
+                          onChange={(e) =>
+                            setTokenDrafts((prev) => ({
+                              ...prev,
+                              [key]: Number(e.target.value),
+                            }))
+                          }
+                          className="flex-1 accent-[var(--primary)]"
+                        />
+                        <span className="w-14 shrink-0 text-right text-xs text-[var(--foreground)] tabular-nums">
+                          {value}
+                        </span>
+                        <span
+                          className={`w-20 shrink-0 text-xs ${
+                            dirty
+                              ? "text-amber-600 dark:text-amber-400"
+                              : "text-[var(--muted-foreground)]/60"
+                          }`}
+                          title="默认定档"
                         >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
-
-          {/* AI 参数（max_tokens 调配） */}
-          {Object.keys(tokenDefaults).length > 0 && (
-            <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
-              <div className="flex items-center justify-between mb-1">
-                <h3 className="text-sm font-medium text-[var(--foreground)]">
-                  AI 参数
-                </h3>
+                          {dirty ? `默认 ${defaultVal}` : "默认"}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
                 <button
-                  onClick={resetTokenParams}
-                  className="text-xs text-[var(--muted-foreground)] hover:text-[var(--primary)] transition-colors"
+                  onClick={saveTokenParams}
+                  disabled={tokenSaving}
+                  className="mt-4 w-full py-2.5 rounded-xl bg-[var(--primary)] text-white text-sm hover:opacity-90 transition-all disabled:opacity-40"
                 >
-                  恢复默认
+                  {tokenSaving ? "保存中..." : "保存 AI 参数"}
                 </button>
-              </div>
-              <p className="text-xs text-[var(--muted-foreground)] mb-4 leading-relaxed">
-                调节 AI
-                思考深度与响应时间，不改变输出篇幅（各功能有字数上限）；调低可能导致输出截断
-              </p>
-              <div className="space-y-3">
-                {TOKEN_KEYS.map((key: TokenKey) => {
-                  const value = tokenDrafts[key] ?? TOKEN_MIN;
-                  const defaultVal = tokenDefaults[key];
-                  const dirty = value !== tokensSaved[key];
-                  return (
-                    <div key={key} className="flex items-center gap-3">
-                      <span className="w-24 shrink-0 text-sm text-[var(--foreground)]">
-                        {TOKEN_LABELS[key]}
-                      </span>
-                      <input
-                        type="range"
-                        min={TOKEN_MIN}
-                        max={TOKEN_MAX}
-                        step={TOKEN_STEP}
-                        value={value}
-                        onChange={(e) =>
-                          setTokenDrafts((prev) => ({
-                            ...prev,
-                            [key]: Number(e.target.value),
-                          }))
-                        }
-                        className="flex-1 accent-[var(--primary)]"
-                      />
-                      <span className="w-14 shrink-0 text-right text-xs text-[var(--foreground)] tabular-nums">
-                        {value}
-                      </span>
-                      <span
-                        className={`w-20 shrink-0 text-xs ${
-                          dirty
-                            ? "text-amber-600 dark:text-amber-400"
-                            : "text-[var(--muted-foreground)]/60"
-                        }`}
-                        title="默认定档"
-                      >
-                        {dirty ? `默认 ${defaultVal}` : "默认"}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-              <button
-                onClick={saveTokenParams}
-                disabled={tokenSaving}
-                className="mt-4 w-full py-2.5 rounded-xl bg-[var(--primary)] text-white text-sm hover:opacity-90 transition-all disabled:opacity-40"
-              >
-                {tokenSaving ? "保存中..." : "保存 AI 参数"}
-              </button>
-            </section>
-          )}
-
+              </section>
+            )}
+          </fieldset>
           {/* 账户 */}
           <section className="bg-white/60 dark:bg-[var(--card)]/60 rounded-xl p-5 border border-[var(--border)]">
             <h3 className="text-sm font-medium text-[var(--foreground)] mb-3">

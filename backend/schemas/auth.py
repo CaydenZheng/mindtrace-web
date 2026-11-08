@@ -3,7 +3,7 @@ schemas/auth.py — 认证相关 Pydantic schema
 """
 from typing import List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class RegisterRequest(BaseModel):
@@ -36,11 +36,19 @@ class UserOut(BaseModel):
 
 
 class PreferencesUpdate(BaseModel):
+    expected: dict = Field(..., description="本次修改字段的读取值；原来不存在的字段传 null")
     ai_tone: Optional[str] = Field(None, description="AI 语气: gentle | inspiring | professional | concise")
     auto_guidance: Optional[bool] = Field(None, description="自动生成思考引导")
     anonymize: Optional[bool] = Field(None, description="发送前脱敏")
     sensitive_words: Optional[List[str]] = Field(None, description="自定义敏感词列表（发送前脱敏用）")
     max_tokens: Optional[dict] = Field(None, description="AI 五功能 max_tokens 覆盖（key: generate_questions/follow_up/summarize/echo/profile）")
+
+    @model_validator(mode="after")
+    def require_expected_fields(self):
+        for name in self.model_fields_set - {"expected"}:
+            if getattr(self, name) is not None and name not in self.expected:
+                raise ValueError(f"缺少 {name} 的读取值，请刷新设置后重试")
+        return self
 
 
 class DeleteAccountRequest(BaseModel):

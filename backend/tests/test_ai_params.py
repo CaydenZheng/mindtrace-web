@@ -56,7 +56,7 @@ class TestParamsEndpoint:
     def test_overrides_reflect_preferences(self, auth_client):
         auth_client.put(
             "/api/auth/preferences",
-            json={"max_tokens": {"generate_questions": 4096, "bad_key": 123, "echo": "x"}},
+            json={"expected": {"max_tokens": None}, "max_tokens": {"generate_questions": 4096, "bad_key": 123, "echo": "x"}},
         )
         body = auth_client.get("/api/ai/params").json()
         # 非法 key 与非法值不入覆盖
@@ -67,7 +67,7 @@ class TestPipelineUsesOverride:
     def test_generate_questions_uses_override(self, auth_client, create_record, monkeypatch):
         auth_client.put(
             "/api/auth/preferences",
-            json={"max_tokens": {"generate_questions": 4096}},
+            json={"expected": {"max_tokens": None}, "max_tokens": {"generate_questions": 4096}},
         )
         record_id, _ = create_record("加班到深夜，回家路上很安静，但内心有一种平静。")
 
@@ -85,7 +85,7 @@ class TestPipelineUsesOverride:
 
     def test_reset_to_default(self, auth_client, create_record, monkeypatch):
         # 恢复默认：覆盖置空 → 回到默认定档
-        auth_client.put("/api/auth/preferences", json={"max_tokens": {}})
+        auth_client.put("/api/auth/preferences", json={"expected": {"max_tokens": None}, "max_tokens": {}})
         record_id, _ = create_record("加班到深夜，回家路上很安静，但内心有一种平静。")
 
         captured = {}

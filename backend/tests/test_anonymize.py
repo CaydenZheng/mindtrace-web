@@ -84,7 +84,7 @@ def _enable_anonymize(auth_client):
     """开启脱敏并设置敏感词，返回响应"""
     return auth_client.put(
         "/api/auth/preferences",
-        json={"anonymize": True, "sensitive_words": ["电话", " 13800000000 "]},
+        json={"expected": {"anonymize": None, "sensitive_words": None}, "anonymize": True, "sensitive_words": ["电话", " 13800000000 "]},
     )
 
 

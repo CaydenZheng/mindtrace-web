@@ -256,6 +256,7 @@ export const echoApi = {
 // Preferences (替代旧的 settings)
 export const preferencesApi = {
   update: (data: {
+    expected: Record<string, unknown>;
     ai_tone?: string;
     auto_guidance?: boolean;
     anonymize?: boolean;
