@@ -71,7 +71,7 @@ describe("loadDraft / saveDraft / clearDraft", () => {
     expect(draft?.savedAt).toBeGreaterThan(0); // savedAt 自动刷新为当前时间
   });
 
-  it("空内容草稿不恢复", () => {
+  it("只有标题的草稿也恢复", () => {
     const key = "mindtrace-draft:user-1";
     saveDraft(key, {
       title: "t",
@@ -79,7 +79,7 @@ describe("loadDraft / saveDraft / clearDraft", () => {
       recordDate: "2026-08-05",
       savedAt: 0,
     });
-    expect(loadDraft(key)).toBeNull();
+    expect(loadDraft(key)?.title).toBe("t");
   });
 
   it("过期草稿不恢复且自动清除", () => {

@@ -21,6 +21,8 @@ vi.mock("@/app/components/AuthGuard", () => ({
 }));
 vi.mock("@/lib/toast-utils", () => ({ showError: vi.fn() }));
 vi.mock("@/lib/api-client", () => ({
+  getToken: () =>
+    "x." + btoa(JSON.stringify({ sub: "draft-test-user" })) + ".x",
   recordsApi: {
     get: mocks.get,
     neighbors: mocks.neighbors,
@@ -52,6 +54,7 @@ const guidance = [
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   mocks.update.mockReset().mockResolvedValue({});
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   state.id = "first";
@@ -99,6 +102,101 @@ async function clickText(text: string) {
   expect(button).toBeDefined();
   await act(async () => button.click());
 }
+
+it("恢复记录草稿保留原版本，服务器变化时须明确核对", async () => {
+  localStorage.setItem(
+    "mindtrace-draft:draft-test-user:record:first",
+    JSON.stringify({
+      title: "未提交标题",
+      content: "未提交正文",
+      recordDate: "2026-08-01",
+      revision: 0,
+      savedAt: Date.now(),
+    }),
+  );
+  mocks.get.mockResolvedValue({
+    ...record("first"),
+    content: "服务器已变化",
+    revision: 3,
+  });
+  await renderPage();
+  expect(container.querySelector("textarea")!.value).toBe("未提交正文");
+  expect(container.textContent).toContain("服务器已变化");
+  await clickText("保存");
+  expect(mocks.update).not.toHaveBeenCalled();
+  await clickText("已核对，保留我的编辑继续保存");
+  vi.spyOn(window, "confirm").mockReturnValue(false);
+  await clickText("保存");
+  expect(mocks.update.mock.calls[0][1].revision).toBe(3);
+  expect(
+    localStorage.getItem("mindtrace-draft:draft-test-user:record:first"),
+  ).toBeNull();
+});
+
+it("离页前编辑已持久化，其他记录不会恢复它", async () => {
+  await renderPage();
+  await editTitle("离页前最后标题");
+  expect(
+    JSON.parse(
+      localStorage.getItem("mindtrace-draft:draft-test-user:record:first")!,
+    ).title,
+  ).toBe("离页前最后标题");
+  state.id = "second";
+  await renderPage();
+  expect(container.querySelector("textarea")).toBeNull();
+  expect(container.textContent).not.toContain("离页前最后标题");
+});
+
+it("取消编辑清除草稿，离页不会重新写入", async () => {
+  await renderPage();
+  await editTitle("放弃修改");
+  await clickText("取消");
+  await act(async () => window.dispatchEvent(new Event("pagehide")));
+  expect(
+    localStorage.getItem("mindtrace-draft:draft-test-user:record:first"),
+  ).toBeNull();
+});
+
+it("原记录已删除时仍可打开本地编辑草稿并复制，不能提交旧记录", async () => {
+  localStorage.setItem(
+    "mindtrace-draft:draft-test-user:record:first",
+    JSON.stringify({
+      title: "删除前的未提交标题",
+      content: "仍需保留的输入",
+      recordDate: "2026-08-01",
+      revision: 0,
+      savedAt: Date.now(),
+    }),
+  );
+  mocks.get.mockRejectedValue({ status: 404 });
+  await renderPage();
+  expect(container.querySelector("textarea")!.value).toBe("仍需保留的输入");
+  expect(container.textContent).toContain("记录已删除");
+  await clickText("保存");
+  expect(mocks.update).not.toHaveBeenCalled();
+});
+
+it("过期草稿清除后仍能正常保存新的本地编辑", async () => {
+  localStorage.setItem(
+    "mindtrace-draft:draft-test-user:record:first",
+    JSON.stringify({
+      title: "过期",
+      content: "过期内容",
+      recordDate: "2026-08-01",
+      revision: 0,
+      savedAt: 1,
+    }),
+  );
+  await renderPage();
+  expect(container.querySelector("textarea")).toBeNull();
+  await editTitle("新的编辑");
+  expect(container.textContent).not.toContain("另一页面已修改草稿");
+  expect(
+    JSON.parse(
+      localStorage.getItem("mindtrace-draft:draft-test-user:record:first")!,
+    ).title,
+  ).toBe("新的编辑");
+});
 
 it("409 保留编辑并展示服务器版本，明确核对后才使用新版本保存", async () => {
   await renderPage();

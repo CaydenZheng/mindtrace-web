@@ -25,6 +25,8 @@ import {
 } from "@/lib/api-client";
 import { showError } from "@/lib/toast-utils";
 import { handleEditorKeyDown } from "@/lib/text-editor";
+import { getDraftKey, loadDraft } from "@/lib/draft";
+import { useDraftPersistence } from "@/lib/use-draft-persistence";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -100,6 +102,27 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
   const [conflictDeleted, setConflictDeleted] = useState(false);
   const editing = useRef(false);
   const editPending = useRef(false);
+  const [draftKey] = useState(() => getDraftKey(recordId));
+  const restored = useRef(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const editDraft = useDraftPersistence(
+    draftKey,
+    isEditing
+      ? {
+          title: editTitle,
+          content: editContent,
+          recordDate: editDate,
+          revision: editRevision,
+          savedAt: 0,
+        }
+      : null,
+  );
+  const discardEditDraft = () => {
+    const cleared = editDraft.discard();
+    if (!cleared) showError("本地草稿未能清除，请检查浏览器存储后再放弃。");
+    if (cleared) setDraftRestored(false);
+    return cleared;
+  };
 
   // 删除状态
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -132,6 +155,23 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
         )
           return;
         setRecord(rec);
+        if (!restored.current) {
+          restored.current = true;
+          const draft = loadDraft(draftKey);
+          if (draft && draft.revision !== undefined) {
+            editing.current = true;
+            setEditTitle(draft.title);
+            setEditContent(draft.content);
+            setEditDate(draft.recordDate);
+            setEditRevision(draft.revision);
+            setIsEditing(true);
+            setDraftRestored(true);
+            if (draft.revision !== rec.revision) {
+              setHasEditConflict(true);
+              setConflictRecord(rec);
+            }
+          }
+        }
         if (!editing.current) {
           setEditTitle(rec.title || "");
           setEditContent(rec.content);
@@ -148,14 +188,39 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
         });
         setEcho(echos[0] || null);
         setNeighbors(nb);
-      } catch (err) {
-        if (version === loadVersion.current)
-          showError("加载记录失败，请检查网络连接");
+      } catch (err: any) {
+        if (
+          version !== loadVersion.current ||
+          currentRecordId.current !== recordId
+        )
+          return;
+        const draft = loadDraft(draftKey);
+        if (err?.status === 404 && draft?.revision !== undefined) {
+          restored.current = true;
+          editing.current = true;
+          setRecord({
+            id: recordId,
+            title: draft.title,
+            content: draft.content,
+            record_date: draft.recordDate,
+            revision: draft.revision,
+            keywords: [],
+            created_at: "",
+          });
+          setEditTitle(draft.title);
+          setEditContent(draft.content);
+          setEditDate(draft.recordDate);
+          setEditRevision(draft.revision);
+          setIsEditing(true);
+          setDraftRestored(true);
+          setHasEditConflict(true);
+          setConflictDeleted(true);
+        } else showError("加载记录失败，请检查网络连接");
       } finally {
         if (version === loadVersion.current) setLoading(false);
       }
     },
-    [recordId],
+    [recordId, draftKey],
   );
 
   useEffect(() => {
@@ -257,6 +322,7 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
     setDeleting(true);
     try {
       await recordsApi.delete(recordId);
+      discardEditDraft();
       router.push("/"); // 记录已删除，返回首页
     } catch (err) {
       showError("删除失败，请重试");
@@ -268,6 +334,7 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
   const handleStartEdit = () => {
     if (record) {
       editing.current = true;
+      editDraft.resume();
       setEditRevision(record.revision);
       setHasEditConflict(false);
       setConflictRecord(null);
@@ -306,6 +373,7 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
       editTitle !== (record.title || "") ||
       editDate !== (record.record_date || "");
     if (!hasChanged) {
+      discardEditDraft();
       editing.current = false;
       setIsEditing(false);
       return;
@@ -333,6 +401,7 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
         clearGuidance,
       );
       if (currentRecordId.current !== recordId) return;
+      discardEditDraft();
       editing.current = false;
       setIsEditing(false);
       await loadData();
@@ -388,7 +457,12 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
         <header className="sticky top-0 z-10 bg-[var(--background)]/80 backdrop-blur-sm border-b border-[var(--border)]">
           <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
             <button
-              onClick={() => router.push("/")}
+              onClick={() => {
+                if (isEditing && !window.confirm("编辑尚未提交，确定离开吗？"))
+                  return;
+                editDraft.flush();
+                router.push("/");
+              }}
               className="flex items-center gap-1.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -414,9 +488,11 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
                 </>
               )}
               <span className="text-xs text-[var(--muted-foreground)]">
-                {record.record_date
-                  ? `${record.record_date} ${new Date(record.created_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}`
-                  : new Date(record.created_at).toLocaleString("zh-CN")}
+                {conflictDeleted
+                  ? "已删除记录的本地草稿"
+                  : record.record_date
+                    ? `${record.record_date} ${new Date(record.created_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}`
+                    : new Date(record.created_at).toLocaleString("zh-CN")}
               </span>
             </div>
           </div>
@@ -451,6 +527,22 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
           {/* 记录正文 / 编辑模式 */}
           {isEditing ? (
             <div className="space-y-4">
+              {draftRestored && (
+                <p
+                  role="status"
+                  className="text-sm text-[var(--muted-foreground)]"
+                >
+                  已恢复此记录的未提交编辑，请核对后保存。
+                </p>
+              )}
+              {editDraft.status && (
+                <p
+                  role="status"
+                  className="text-xs text-[var(--muted-foreground)]"
+                >
+                  {editDraft.status}
+                </p>
+              )}
               <p className="text-xs text-[var(--muted-foreground)]">
                 保存后，这条记录及引用它的回响会失效，可重新生成。
               </p>
@@ -490,6 +582,7 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
                       <button
                         className="block text-sm text-[var(--muted-foreground)]"
                         onClick={() => {
+                          if (!discardEditDraft()) return;
                           editing.current = false;
                           setIsEditing(false);
                           setHasEditConflict(false);
@@ -544,8 +637,13 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
                 <button
                   disabled={savingEdit}
                   onClick={() => {
+                    if (!discardEditDraft()) return;
                     editing.current = false;
                     setIsEditing(false);
+                    if (conflictDeleted) {
+                      setRecord(null);
+                      router.push("/");
+                    }
                   }}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-all"
                 >

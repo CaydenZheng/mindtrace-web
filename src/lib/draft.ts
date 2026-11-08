@@ -13,6 +13,7 @@ export interface Draft {
   content: string;
   recordDate: string;
   savedAt: number;
+  revision?: number;
 }
 
 /** 从 JWT 解析 userId（payload.sub），失败返回 null */
@@ -34,9 +35,15 @@ export function userIdFromToken(token: string | null): string | null {
 }
 
 /** 当前用户的草稿键；未登录/解析失败返回 null（安全默认：不读写） */
-export function getDraftKey(): string | null {
-  const uid = userIdFromToken(getToken());
-  return uid ? `mindtrace-draft:${uid}` : null;
+export function getDraftKey(recordId?: string): string | null {
+  try {
+    const uid = userIdFromToken(getToken());
+    return uid
+      ? `mindtrace-draft:${uid}${recordId ? ":record:" + recordId : ""}`
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** 读取并校验草稿：不存在/空内容/已过期 → null（过期时自动清除） */
@@ -46,8 +53,19 @@ export function loadDraft(key: string | null): Draft | null {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
     const draft = JSON.parse(raw) as Draft;
-    if (!draft?.content) return null;
-    if (draft.savedAt && Date.now() - draft.savedAt > DRAFT_TTL_MS) {
+    if (
+      !draft ||
+      typeof draft.content !== "string" ||
+      typeof draft.title !== "string" ||
+      typeof draft.recordDate !== "string" ||
+      !Number.isFinite(draft.savedAt) ||
+      (draft.revision !== undefined &&
+        (!Number.isInteger(draft.revision) || draft.revision < 0))
+    )
+      return null;
+    if (!draft.content && !draft.title && draft.revision === undefined)
+      return null;
+    if (Date.now() - draft.savedAt > DRAFT_TTL_MS) {
       localStorage.removeItem(key);
       return null;
     }
@@ -58,23 +76,27 @@ export function loadDraft(key: string | null): Draft | null {
 }
 
 /** 写入草稿（savedAt 由调用方传入或在此刷新） */
-export function saveDraft(key: string, draft: Draft): void {
+export function saveDraft(key: string, draft: Draft): boolean {
   try {
     localStorage.setItem(
       key,
       JSON.stringify({ ...draft, savedAt: Date.now() }),
     );
+    return true;
   } catch {
-    // 存储不可用（隐私模式/超限）静默失败，不影响写日记
+    return false;
   }
 }
 
 /** 清除草稿（保存成功 / 用户放弃 / 删空内容时调用） */
-export function clearDraft(key: string | null): void {
-  if (!key) return;
+export function clearDraft(key: string | null): boolean {
+  if (!key) return false;
   try {
     localStorage.removeItem(key);
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** 清理旧版全局键（无用户归属，避免跨用户泄露） */
