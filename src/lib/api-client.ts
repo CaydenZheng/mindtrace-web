@@ -273,8 +273,11 @@ export const preferencesApi = {
 // Profile
 export const profileApi = {
   get: () => api.get<any>("/api/profile"),
-  update: (data: { trait_description?: string; mental_model?: any }) =>
-    api.put<any>("/api/profile", data),
+  update: (data: {
+    trait_description?: string;
+    mental_model?: any;
+    reset_manual_fields?: ("trait_description" | "mental_model")[];
+  }) => api.put<any>("/api/profile", data),
   refresh: () => api.post<any>("/api/profile/refresh"),
 };
 

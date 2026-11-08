@@ -339,7 +339,12 @@ def test_profile_refresh_cannot_replace_newer_inputs(sessions, monkeypatch, chan
     assert_conflict(_refresh_profile_logic(a, user))
     a.refresh(user)
     assert "过期" not in user.memory
-    assert "原主题" in user.memory
+    if change == "record":
+        assert "原主题" not in user.memory
+        assert json.loads(user.memory)["needs_refresh"] is True
+    else:
+        assert "原主题" in user.memory
+        assert "手动编辑的新画像" in user.memory
 
 
 @pytest.mark.parametrize("raw", [

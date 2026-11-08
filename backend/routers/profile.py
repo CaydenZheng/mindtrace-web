@@ -8,14 +8,15 @@ refresh_profile_background 供 records 后台任务静默调用
 import json
 import time
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from concurrency import update_memory
+from profile_state import parse_memory, manual_fields, manual_context
 from database import get_db, SessionLocal
 from models.user import User
 from models.record import Record
@@ -39,6 +40,13 @@ router = APIRouter(prefix="/api/profile", tags=["用户画像"])
 class ProfileUpdate(BaseModel):
     trait_description: Optional[str] = Field(None, description="特质描述")
     mental_model: Optional[MentalModel] = Field(None, description="思维模型")
+    reset_manual_fields: list[Literal["trait_description", "mental_model"]] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def disallow_set_and_reset(self):
+        if set(self.reset_manual_fields) & self.model_fields_set:
+            raise ValueError("同一字段不能同时手动修改和解除保留")
+        return self
 
 
 class ProfileOut(BaseModel):
@@ -46,17 +54,12 @@ class ProfileOut(BaseModel):
     mental_model: Optional[dict] = None
     record_count: int = 0
     last_updated: str = ""
+    manual_fields: list[str] = Field(default_factory=list)
+    needs_refresh: bool = False
 
 
 def _parse_memory(memory_str: str) -> dict:
-    """解析 User.memory JSON 字符串"""
-    if not memory_str:
-        return {"trait_description": "", "mental_model": None}
-    try:
-        parsed = json.loads(memory_str)
-        return parsed if isinstance(parsed, dict) else {"trait_description": "", "mental_model": None}
-    except (json.JSONDecodeError, TypeError):
-        return {"trait_description": memory_str, "mental_model": None}
+    return parse_memory(memory_str)
 
 
 @router.get("", response_model=ProfileOut)
@@ -78,6 +81,8 @@ def get_profile(
         mental_model=profile.get("mental_model"),
         record_count=record_count,
         last_updated=profile.get("last_updated", ""),
+        manual_fields=manual_fields(profile),
+        needs_refresh=bool(profile.get("needs_refresh", False)),
     )
 
 
@@ -90,10 +95,18 @@ def update_profile(
     """手动编辑用户画像"""
     profile = _parse_memory(current_user.memory or "")
 
-    if body.trait_description is not None:
+    preserved = set(manual_fields(profile))
+    for field in body.reset_manual_fields:
+        preserved.discard(field)
+        profile[field] = "" if field == "trait_description" else None
+        profile["needs_refresh"] = True
+    if "trait_description" in body.model_fields_set and body.trait_description is not None:
+        preserved.add("trait_description")
         profile["trait_description"] = body.trait_description
-    if body.mental_model is not None:
-        profile["mental_model"] = body.mental_model.model_dump()
+    if "mental_model" in body.model_fields_set:
+        preserved.add("mental_model")
+        profile["mental_model"] = body.mental_model.model_dump() if body.mental_model else None
+    profile["manual_fields"] = sorted(preserved)
 
     profile["last_updated"] = datetime.now().isoformat()
 
@@ -111,6 +124,8 @@ def update_profile(
         mental_model=profile.get("mental_model"),
         record_count=record_count,
         last_updated=profile.get("last_updated", ""),
+        manual_fields=manual_fields(profile),
+        needs_refresh=bool(profile.get("needs_refresh", False)),
     )
 
 
@@ -121,11 +136,15 @@ async def refresh_profile(
 ):
     """触发 AI 刷新用户画像（基于最近 20 条记录）"""
     trait_desc, mental_model, count = await _refresh_profile_logic(db, current_user)
+    db.refresh(current_user)
+    profile = _parse_memory(current_user.memory)
     return ProfileOut(
         trait_description=trait_desc,
         mental_model=mental_model,
         record_count=count,
-        last_updated=current_user.memory and _parse_memory(current_user.memory).get("last_updated", "") or "",
+        last_updated=profile.get("last_updated", ""),
+        manual_fields=manual_fields(profile),
+        needs_refresh=bool(profile.get("needs_refresh", False)),
     )
 
 
@@ -168,7 +187,8 @@ async def _refresh_profile_logic(db: Session, user: User) -> tuple:
     )
 
     # 获取现有画像并格式化
-    existing = _format_profile_for_prompt(user.memory)
+    original_profile = _parse_memory(user.memory)
+    existing = _format_profile_for_prompt(json.dumps(manual_context(original_profile), ensure_ascii=False))
 
     filled = fill_template("profile_update", {
         "recentRecords": recent_text,
@@ -189,13 +209,16 @@ async def _refresh_profile_logic(db: Session, user: User) -> tuple:
                  error=None if parsed else ("AI output rejected" if raw else "AI unavailable"))
     if parsed is None:
         raise HTTPException(status_code=502, detail="AI 返回内容未通过校验，已保留原画像")
-    trait_desc = parsed["trait_description"]
-    mental_model = parsed["mental_model"]
+    preserved = manual_context(original_profile)
+    trait_desc = preserved.get("trait_description", parsed["trait_description"])
+    mental_model = preserved.get("mental_model", parsed["mental_model"])
 
     # 保存
     profile_data = {
         "trait_description": trait_desc,
         "mental_model": mental_model,
+        "manual_fields": manual_fields(original_profile),
+        "needs_refresh": False,
         "last_updated": datetime.now().isoformat(),
     }
     update_memory(db, user_id, data_revision, json.dumps(profile_data, ensure_ascii=False))

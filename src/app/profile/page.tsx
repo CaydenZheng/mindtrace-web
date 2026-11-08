@@ -110,6 +110,52 @@ export default function ProfilePage() {
           <p className="text-xs text-[var(--muted-foreground)] mt-2">
             基于近期记录的暂时观察，可以纠正，不是人格定论。
           </p>
+          <p className="text-xs text-[var(--muted-foreground)]">
+            手动修改的部分会保留，AI
+            刷新不会覆盖；修改正文或日期、删除记录后，AI
+            推导部分会清除，需重新生成。
+          </p>
+          {hasProfile && !profile.manual_fields?.length && (
+            <p className="text-xs text-[var(--muted-foreground)]">
+              旧画像没有手动修改标记；需要保留的描述请先编辑保存，再修改或删除相关记录。
+            </p>
+          )}
+          {profile.needs_refresh && (
+            <p role="status" className="text-sm text-[var(--muted-foreground)]">
+              记录或画像规则已变化，AI 部分等待重新生成。
+            </p>
+          )}
+          {profile.manual_fields?.includes("trait_description") && (
+            <div className="text-xs text-[var(--muted-foreground)]">
+              特质描述已手动保留。
+              <button
+                disabled={saving || refreshing || editing}
+                className="ml-2 underline"
+                onClick={async () => {
+                  if (
+                    !window.confirm(
+                      "解除保留会清空当前特质描述，之后可由 AI 重新生成。确定继续吗？",
+                    )
+                  )
+                    return;
+                  setSaving(true);
+                  try {
+                    const updated = await profileApi.update({
+                      reset_manual_fields: ["trait_description"],
+                    });
+                    setProfile(updated);
+                    setEditText(updated.trait_description || "");
+                  } catch {
+                    showError("解除保留失败，原内容未改变");
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+              >
+                解除手动保留
+              </button>
+            </div>
+          )}
           {/* 刷新按钮 */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -120,7 +166,9 @@ export default function ProfilePage() {
             </div>
             <button
               onClick={handleRefresh}
-              disabled={refreshing || profile.record_count < 3}
+              disabled={
+                refreshing || saving || editing || profile.record_count < 3
+              }
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium
                 border border-[var(--primary)]/30 text-[var(--primary)] hover:bg-[var(--primary)]/5
                 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
@@ -175,7 +223,11 @@ export default function ProfilePage() {
                         {profile.trait_description}
                       </p>
                       <button
-                        onClick={() => setEditing(true)}
+                        disabled={refreshing || saving}
+                        onClick={() => {
+                          setEditText(profile.trait_description || "");
+                          setEditing(true);
+                        }}
                         className="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] hover:text-[var(--primary)] transition-colors mt-2"
                       >
                         <Edit3 className="w-3.5 h-3.5" />

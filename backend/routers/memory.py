@@ -18,6 +18,7 @@ from ai.memory import compress_memory
 from ai.anonymize import get_sensitive_words
 from ai.hooks import RateLimitHook, HookContext
 from routers.profile import _parse_memory
+from profile_state import manual_fields
 
 _memory_limiter = RateLimitHook()
 
@@ -38,6 +39,9 @@ async def compress(
     ctx = await _memory_limiter.execute(HookContext(user_id=current_user.id, request_type="memory"))
     if ctx.should_abort:
         raise HTTPException(status_code=429, detail=ctx.abort_reason)
+    profile = _parse_memory(current_user.memory or "")
+    if "trait_description" in manual_fields(profile):
+        raise HTTPException(409, "特质描述为手动保留内容，请先在画像页解除保留再生成")
     user_id, revision = current_user.id, current_user.data_revision
     summary = await compress_memory(body.conversation_history, get_sensitive_words(current_user))
     if not summary:

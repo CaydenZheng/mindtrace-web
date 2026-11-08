@@ -18,6 +18,7 @@ from schemas.record import RecordCreate, RecordUpdate, RecordOut, RecordDate
 from middleware.auth import get_current_user
 from utils import fmt_datetime
 from routers.profile import refresh_profile_background
+from profile_state import invalidate_profile
 from concurrency import guard_record, bump_user_revision
 from echo_dependencies import invalidate_record_echoes
 
@@ -244,6 +245,7 @@ def update_record(
     if body.title is not None:
         record.title = body.title
     content_changed = body.content is not None and body.content != record.content
+    profile_changed = content_changed or (body.record_date is not None and body.record_date != record.record_date)
     if body.content is not None:
         record.content = body.content
     if body.record_date is not None:
@@ -253,6 +255,8 @@ def update_record(
     # 任意更新使主记录及历史输入依赖失效；与版本变更在同一事务内。
     invalidate_record_echoes(db, current_user.id, record_id)
     # 正文变化同时清空关键词与概述缓存。
+    if profile_changed:
+        invalidate_profile(db, current_user.id)
     if content_changed:
         record.keywords = []
         record.ai_summary = None
@@ -286,6 +290,7 @@ def delete_record(
     bump_user_revision(db, current_user.id)
     invalidate_record_echoes(db, current_user.id, record_id)
     db.query(ThinkGuidance).filter(ThinkGuidance.record_id == record_id).delete()
+    invalidate_profile(db, current_user.id)
     db.delete(record)
     db.commit()
     return None
