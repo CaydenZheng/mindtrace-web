@@ -27,6 +27,7 @@ router = APIRouter(prefix="/api/records", tags=["记录"])
 def _to_out(r: Record, has_guidance: bool = False) -> RecordOut:
     return RecordOut(
         id=r.id,
+        revision=r.revision,
         user_id=r.user_id,
         title=r.title or "",
         content=r.content,
@@ -237,7 +238,7 @@ def update_record(
     if not record:
         raise HTTPException(status_code=404, detail="记录不存在")
 
-    guard_record(db, record.id, current_user.id, record.revision,
+    guard_record(db, record.id, current_user.id, body.revision,
                  values={"revision": Record.revision + 1})
     bump_user_revision(db, current_user.id)
     if body.title is not None:

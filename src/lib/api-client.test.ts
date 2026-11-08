@@ -10,6 +10,7 @@ import {
   ApiError,
   recordsApi,
   aiApi,
+  preferencesApi,
 } from "./api-client";
 
 // ---- 工具 ----
@@ -66,6 +67,22 @@ describe("Token 管理", () => {
 // ---- 请求基类 ----
 
 describe("request 请求基类", () => {
+  it("编辑和设置请求携带读取版本及字段原值", async () => {
+    fetchMock.mockResolvedValue(mockResponse(200, {}));
+    await recordsApi.update("r1", { revision: 7, content: "人工编辑" });
+    await preferencesApi.update({
+      anonymize: true,
+      expected: { anonymize: false },
+    });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      revision: 7,
+      content: "人工编辑",
+    });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+      anonymize: true,
+      expected: { anonymize: false },
+    });
+  });
   it("导出失败抛出错误，不能把错误页当作备份内容", async () => {
     fetchMock.mockResolvedValue(mockResponse(500, { detail: "导出失败" }));
     await expect(authApi.export("md")).rejects.toMatchObject({

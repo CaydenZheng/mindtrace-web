@@ -36,6 +36,7 @@ let container: HTMLDivElement;
 let root: Root;
 const record = (id: string) => ({
   id,
+  revision: 0,
   title: `${id} 标题`,
   content: `${id} 内容`,
   record_date: "2026-08-01",
@@ -51,6 +52,7 @@ const guidance = [
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.update.mockReset().mockResolvedValue({});
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   state.id = "first";
   mocks.get.mockImplementation(async (id: string) => record(id));
@@ -71,6 +73,112 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+async function editTitle(value: string) {
+  await act(async () =>
+    (
+      container.querySelector('[title="编辑记录"]') as HTMLButtonElement
+    ).click(),
+  );
+  const input = container.querySelector("input")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+async function clickText(text: string) {
+  const button = Array.from(container.querySelectorAll("button")).find(
+    (b) => b.textContent?.trim() === text,
+  )!;
+  expect(button).toBeDefined();
+  await act(async () => button.click());
+}
+
+it("409 保留编辑并展示服务器版本，明确核对后才使用新版本保存", async () => {
+  await renderPage();
+  vi.spyOn(window, "confirm").mockReturnValue(false);
+  await editTitle("我的未保存标题");
+  mocks.update.mockRejectedValueOnce({ status: 409 });
+  mocks.get.mockResolvedValue({
+    ...record("first"),
+    title: "他人标题",
+    content: "他人新正文",
+    revision: 4,
+  });
+  await clickText("保存");
+  expect(container.querySelector("input")!.value).toBe("我的未保存标题");
+  expect(container.querySelector("textarea")!.value).toBe("first 内容");
+  expect(container.textContent).toContain("他人新正文");
+  await clickText("保存");
+  expect(mocks.update).toHaveBeenCalledTimes(1);
+  await clickText("已核对，保留我的编辑继续保存");
+  await clickText("保存");
+  expect(mocks.update).toHaveBeenLastCalledWith(
+    "first",
+    expect.objectContaining({
+      revision: 4,
+      title: "我的未保存标题",
+      content: "first 内容",
+    }),
+    false,
+  );
+  expect(window.confirm).toHaveBeenCalledWith(
+    expect.stringContaining("取消」仅保留引导"),
+  );
+});
+
+it("冲突后获取服务器版本失败仍保留输入，重试读取不自动保存", async () => {
+  await renderPage();
+  vi.spyOn(window, "confirm").mockReturnValue(false);
+  await editTitle("不能丢失的标题");
+  mocks.update.mockRejectedValueOnce({ status: 409 });
+  mocks.get.mockRejectedValueOnce({ status: 503 });
+  await clickText("保存");
+  expect(container.querySelector("input")!.value).toBe("不能丢失的标题");
+  expect(container.textContent).toContain("重新获取服务器版本");
+  mocks.get.mockResolvedValue({ ...record("first"), revision: 2 });
+  await clickText("重新获取服务器版本");
+  expect(mocks.update).toHaveBeenCalledTimes(1);
+  expect(container.querySelector("input")!.value).toBe("不能丢失的标题");
+});
+
+it("记录被删除时保留本地编辑并阻止重新保存", async () => {
+  await renderPage();
+  vi.spyOn(window, "confirm").mockReturnValue(false);
+  await editTitle("删除后仍可复制");
+  mocks.update.mockRejectedValueOnce({ status: 404 });
+  await clickText("保存");
+  expect(container.textContent).toContain("记录已删除");
+  expect(container.querySelector("input")!.value).toBe("删除后仍可复制");
+  await clickText("保存");
+  expect(mocks.update).toHaveBeenCalledTimes(1);
+});
+
+it("保存等待期间禁止重复提交和继续修改，失败后恢复编辑", async () => {
+  await renderPage();
+  vi.spyOn(window, "confirm").mockReturnValue(false);
+  await editTitle("等待保存的标题");
+  let fail!: (value: any) => void;
+  mocks.update.mockImplementation(
+    () =>
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+  );
+  await clickText("保存");
+  expect(container.querySelector("input")!.disabled).toBe(true);
+  expect(container.querySelector("textarea")!.disabled).toBe(true);
+  await clickText("保存中...");
+  expect(mocks.update).toHaveBeenCalledTimes(1);
+  await act(async () => fail({ status: 503 }));
+  expect(container.querySelector("input")!.disabled).toBe(false);
+  expect(container.querySelector("input")!.value).toBe("等待保存的标题");
 });
 
 async function renderPage() {
@@ -134,7 +242,7 @@ it("编辑并清空引导后，刷新空列表会移除已经显示的 AI 内容
   await act(async () => save!.click());
   expect(mocks.update).toHaveBeenCalledWith(
     "first",
-    expect.objectContaining({ title: "编辑后的标题" }),
+    expect.objectContaining({ title: "编辑后的标题", revision: 0 }),
     true,
   );
   expect(container.textContent).not.toContain("旧问题内容");

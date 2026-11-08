@@ -88,6 +88,59 @@ def test_settings_require_baseline_and_preserve_unknown_keys(auth_client, db_ses
     assert response.json()["preferences"] == {"future_option": {"keep": True}, "anonymize": True}
 
 
+def test_old_client_edit_cannot_overwrite_new_record(auth_client, create_record, db_session):
+    record_id, created = create_record("最初正文")
+    first = auth_client.get(f"/api/records/{record_id}").json()
+    second = auth_client.get(f"/api/records/{record_id}").json()
+    assert created["revision"] == first["revision"] == second["revision"] == 0
+    saved = auth_client.put(f"/api/records/{record_id}", json={"revision": first["revision"], "content": "先保存的新正文"})
+    assert saved.status_code == 200 and saved.json()["revision"] == 1
+    owner = db_session.query(User).one()
+    db_session.add(Echo(id="fresh-echo", user_id=owner.id, record_id=record_id, input_record_ids=[], echo_content="新回响"))
+    db_session.add(ThinkGuidance(id="fresh-guide", user_id=owner.id, record_id=record_id, questions=[]))
+    db_session.commit()
+    data_revision = owner.data_revision
+    conflict = auth_client.put(f"/api/records/{record_id}?clear_guidance=true",
+                               json={"revision": second["revision"], "content": "过期编辑"})
+    assert conflict.status_code == 409
+    assert auth_client.get(f"/api/records/{record_id}").json()["content"] == "先保存的新正文"
+    db_session.expire_all()
+    assert db_session.query(Echo).count() == db_session.query(ThinkGuidance).count() == 1
+    assert owner.data_revision == data_revision
+    retry = auth_client.put(f"/api/records/{record_id}", json={"revision": 1, "content": "核对后合并的正文"})
+    assert retry.status_code == 200 and retry.json()["revision"] == 2
+
+
+def test_record_guard_uses_client_revision_not_session_snapshot(sessions):
+    a, b, user, other = sessions
+    held = a.get(Record, "r")
+    update_record("r", RecordUpdate(revision=0, content="别处已修改"), False, b, other)
+    with pytest.raises(HTTPException) as error:
+        update_record("r", RecordUpdate(revision=0, content="旧编辑"), False, a, user)
+    assert error.value.status_code == 409
+    assert a.get(Record, "r").content == "别处已修改"
+
+
+def test_fresh_request_session_rejects_stale_client_version(sessions):
+    a, b, user, other = sessions
+    update_record("r", RecordUpdate(revision=0, content="先保存的新正文"), False, a, user)
+    with sessionmaker(bind=a.get_bind(), autoflush=False)() as fresh:
+        current_user = fresh.get(User, user.id)
+        assert fresh.get(Record, "r").revision == 1
+        with pytest.raises(HTTPException) as error:
+            update_record("r", RecordUpdate(revision=0, content="另一标签的旧编辑"), False, fresh, current_user)
+        assert error.value.status_code == 409
+    a.expire_all()
+    assert a.get(Record, "r").content == "先保存的新正文"
+
+
+@pytest.mark.parametrize("body", [{"content": "missing"}, {"revision": -1}, {"revision": True}, {"revision": "0"}])
+def test_record_update_rejects_missing_or_invalid_revision(auth_client, create_record, body):
+    record_id, _ = create_record("原正文")
+    assert auth_client.put(f"/api/records/{record_id}", json=body).status_code == 422
+    assert auth_client.get(f"/api/records/{record_id}").json()["revision"] == 0
+
+
 @pytest.mark.parametrize("password,wrong", [
     ("a" * 71 + "x", "a" * 71 + "y"),
     ("a" * 72 + "first", "a" * 72 + "other"),

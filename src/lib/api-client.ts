@@ -213,7 +213,12 @@ export const recordsApi = {
     }>(`/api/records/${id}/neighbors`),
   update: (
     id: string,
-    data: { title?: string; content?: string; record_date?: string },
+    data: {
+      revision: number;
+      title?: string;
+      content?: string;
+      record_date?: string;
+    },
     clearGuidance?: boolean,
   ) =>
     api.put<any>(

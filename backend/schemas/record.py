@@ -12,6 +12,7 @@ class RecordCreate(BaseModel):
 
 
 class RecordUpdate(BaseModel):
+    revision: int = Field(..., ge=0, strict=True, description="读取记录时的版本，过期保存返回 409")
     title: Optional[str] = Field(None, max_length=200, description="更新标题")
     content: Optional[str] = Field(None, description="更新内容")
     record_date: Optional[str] = Field(None, description="更新日期")
@@ -19,6 +20,7 @@ class RecordUpdate(BaseModel):
 
 class RecordOut(BaseModel):
     id: str
+    revision: int
     user_id: str
     title: str = ""
     content: str

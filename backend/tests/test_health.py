@@ -136,7 +136,7 @@ class TestRecords:
         # 更新
         upd = auth_client.put(
             f"/api/records/{record_id}",
-            json={"content": "改过的内容，依然很长。"},
+            json={"revision": got.json()["revision"], "content": "改过的内容，依然很长。"},
         )
         assert upd.status_code == 200
         assert upd.json()["content"] == "改过的内容，依然很长。"

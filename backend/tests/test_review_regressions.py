@@ -49,7 +49,7 @@ def change_record(db, user, *, delete=False, record_id="r1"):
     if delete:
         delete_record(record_id, db, user)
     else:
-        update_record(record_id, RecordUpdate(content="编辑之后的新内容，已经不再是原先的日记。"), True, db, user)
+        update_record(record_id, RecordUpdate(revision=db.get(Record, record_id).revision, content="编辑之后的新内容，已经不再是原先的日记。"), True, db, user)
 
 
 def assert_conflict(awaitable):
@@ -294,7 +294,7 @@ def test_saved_echo_expires_for_selected_and_unselected_inputs(echo_sessions, mo
         delete_record(history_id, b, other)
     else:
         fields = {"content": "新的人工正文", "title": "新的标题", "record_date": "2026-09-01"}
-        body = RecordUpdate(**({change: fields[change]} if change in fields else {}))
+        body = RecordUpdate(revision=b.get(Record, history_id).revision, **({change: fields[change]} if change in fields else {}))
         update_record(history_id, body, change == "clear", b, other)
     a.expire_all()
     assert list_echos_by_record("r1", a, user) == []

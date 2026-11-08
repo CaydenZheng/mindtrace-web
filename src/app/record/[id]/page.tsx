@@ -37,6 +37,7 @@ import {
 
 interface RecordData {
   id: string;
+  revision: number;
   title: string;
   content: string;
   record_date: string;
@@ -116,6 +117,14 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
   const [editTitle, setEditTitle] = useState("");
   const [editContent, setEditContent] = useState("");
   const [editDate, setEditDate] = useState("");
+  const [editRevision, setEditRevision] = useState(0);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [hasEditConflict, setHasEditConflict] = useState(false);
+  const [conflictRecord, setConflictRecord] = useState<RecordData | null>(null);
+  const [conflictLoading, setConflictLoading] = useState(false);
+  const [conflictDeleted, setConflictDeleted] = useState(false);
+  const editing = useRef(false);
+  const editPending = useRef(false);
 
   // 删除状态
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -148,9 +157,11 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
         )
           return;
         setRecord(rec);
-        setEditTitle(rec.title || "");
-        setEditContent(rec.content);
-        setEditDate(rec.record_date || "");
+        if (!editing.current) {
+          setEditTitle(rec.title || "");
+          setEditContent(rec.content);
+          setEditDate(rec.record_date || "");
+        }
         const g = guidances[0] || null;
         setGuidance(g);
         setAnswerInputs((prev) => {
@@ -281,6 +292,11 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
 
   const handleStartEdit = () => {
     if (record) {
+      editing.current = true;
+      setEditRevision(record.revision);
+      setHasEditConflict(false);
+      setConflictRecord(null);
+      setConflictDeleted(false);
       setEditTitle(record.title || "");
       setEditContent(record.content);
       setEditDate(record.record_date || "");
@@ -288,34 +304,69 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
     }
   };
 
+  const loadConflictRecord = async () => {
+    setHasEditConflict(true);
+    setConflictRecord(null);
+    setConflictLoading(true);
+    try {
+      const latest = await recordsApi.get(recordId);
+      if (currentRecordId.current === recordId) setConflictRecord(latest);
+    } catch (err: any) {
+      if (currentRecordId.current !== recordId) return;
+      if (err?.status === 404) setConflictDeleted(true);
+      else showError("获取服务器版本失败，本地编辑仍保留，请重试");
+    } finally {
+      if (currentRecordId.current === recordId) setConflictLoading(false);
+    }
+  };
+
   const handleSaveEdit = async () => {
-    if (!record) return;
+    if (!record || editPending.current || hasEditConflict) return;
     const hasChanged =
       editContent !== record.content ||
       editTitle !== (record.title || "") ||
       editDate !== (record.record_date || "");
     if (!hasChanged) {
+      editing.current = false;
       setIsEditing(false);
       return;
     }
 
-    const clearGuidance =
-      hasGuidance || (echo && !echo.empty)
-        ? window.confirm(
-            "内容已变化，已有的思考引导和回响可能不再适用。\n\n点击「确定」清空已有引导和回响，之后可手动重新生成；点击「取消」保留。",
-          )
-        : false;
+    const clearGuidance = hasGuidance
+      ? window.confirm(
+          "保存后，这条记录及引用它的回响都会失效，需要重新生成。\n\n是否同时清空这条记录的思考引导？点击「确定」清空引导，点击「取消」仅保留引导。",
+        )
+      : false;
 
+    editPending.current = true;
+    setSavingEdit(true);
     try {
       await recordsApi.update(
         record.id,
-        { title: editTitle, content: editContent, record_date: editDate },
+        {
+          revision: editRevision,
+          title: editTitle,
+          content: editContent,
+          record_date: editDate,
+        },
         clearGuidance,
       );
+      if (currentRecordId.current !== recordId) return;
+      editing.current = false;
       setIsEditing(false);
       await loadData();
-    } catch (err) {
-      showError("保存失败，请重试");
+    } catch (err: any) {
+      if (currentRecordId.current !== recordId) return;
+      if (err?.status === 409) {
+        showError("记录已在其他页面修改，本地编辑已保留，请先核对服务器版本");
+        await loadConflictRecord();
+      } else if (err?.status === 404) {
+        setHasEditConflict(true);
+        setConflictDeleted(true);
+      } else showError("保存失败，本地编辑已保留，请重试");
+    } finally {
+      editPending.current = false;
+      if (currentRecordId.current === recordId) setSavingEdit(false);
     }
   };
 
@@ -419,7 +470,69 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
           {/* 记录正文 / 编辑模式 */}
           {isEditing ? (
             <div className="space-y-4">
+              <p className="text-xs text-[var(--muted-foreground)]">
+                保存后，这条记录及引用它的回响会失效，可重新生成。
+              </p>
+              {hasEditConflict && (
+                <div
+                  role="alert"
+                  className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--secondary)]/60 p-4"
+                >
+                  <p>
+                    {conflictDeleted
+                      ? "记录已删除。本地编辑仍保留，请复制需要保留的文字。"
+                      : "服务器记录已变化。本地编辑仍保留在下方，核对后再决定如何保存。"}
+                  </p>
+                  {conflictLoading && (
+                    <p role="status">正在获取服务器版本...</p>
+                  )}
+                  {conflictRecord && (
+                    <>
+                      <p className="font-medium">服务器最新版本</p>
+                      <p>
+                        {conflictRecord.title || "无标题"} ·{" "}
+                        {conflictRecord.record_date}
+                      </p>
+                      <p className="whitespace-pre-wrap max-h-64 overflow-auto">
+                        {conflictRecord.content}
+                      </p>
+                      <button
+                        className="text-sm text-[var(--primary)]"
+                        onClick={() => {
+                          setRecord(conflictRecord);
+                          setEditRevision(conflictRecord.revision);
+                          setHasEditConflict(false);
+                        }}
+                      >
+                        已核对，保留我的编辑继续保存
+                      </button>
+                      <button
+                        className="block text-sm text-[var(--muted-foreground)]"
+                        onClick={() => {
+                          editing.current = false;
+                          setIsEditing(false);
+                          setHasEditConflict(false);
+                          setRecord(conflictRecord);
+                          void loadData();
+                        }}
+                      >
+                        放弃本地编辑，采用服务器版本
+                      </button>
+                    </>
+                  )}
+                  {!conflictRecord && !conflictDeleted && (
+                    <button
+                      disabled={conflictLoading}
+                      onClick={loadConflictRecord}
+                      className="text-sm text-[var(--primary)]"
+                    >
+                      重新获取服务器版本
+                    </button>
+                  )}
+                </div>
+              )}
               <input
+                disabled={savingEdit}
                 type="text"
                 value={editTitle}
                 onChange={(e) => setEditTitle(e.target.value)}
@@ -427,6 +540,7 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
                 className="w-full bg-transparent text-2xl font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/30 outline-none"
               />
               <textarea
+                disabled={savingEdit}
                 value={editContent}
                 onChange={(e) => setEditContent(e.target.value)}
                 onKeyDown={(e) =>
@@ -440,13 +554,18 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
               <div className="flex gap-2">
                 <button
                   onClick={handleSaveEdit}
+                  disabled={savingEdit || hasEditConflict}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90 transition-all"
                 >
                   <Save className="w-4 h-4" />
-                  保存
+                  {savingEdit ? "保存中..." : "保存"}
                 </button>
                 <button
-                  onClick={() => setIsEditing(false)}
+                  disabled={savingEdit}
+                  onClick={() => {
+                    editing.current = false;
+                    setIsEditing(false);
+                  }}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-all"
                 >
                   <X className="w-4 h-4" />
