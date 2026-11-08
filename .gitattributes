@@ -1,0 +1,2 @@
+# Git Bash and Linux must read shell scripts with LF endings.
+*.sh text eol=lf
