@@ -40,3 +40,7 @@ docs/**
 !docs/标准开发须知.md
 !docs/ai功能.md
 !docs/PRD.md
+
+# 本地辅助与评测数据压缩包（不入库）
+/本地辅助.zip
+/评测数据.zip
