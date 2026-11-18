@@ -7,6 +7,7 @@ ai/prompts/registry.py — Prompt 模板注册中心
 from typing import Dict, List, Optional
 
 import jinja2
+from ai.tracing import record
 
 from ai.templates.types import PromptTemplate, FilledPrompt
 from ai.prompts.v1_generate import v1_generate_question
@@ -29,6 +30,7 @@ from ai.prompts.v1_echo import v1_echo
 from ai.prompts.v1_profile_update import v1_profile_update
 from ai.prompts.v2_profile_update import v2_profile_update
 from ai.prompts.v1_condense_record import v1_condense_record
+from ai.prompts.regenerate_question import regenerate_question
 
 
 # ---- 注册所有模板 ----
@@ -66,6 +68,7 @@ register(v1_profile_update)  # 旧版 v1.0（保留供回滚/对照）
 register(v2_profile_update)  # 旧版原文保留
 register(grounded_profile)
 register(v1_condense_record)
+register(regenerate_question)
 
 
 # ---- 公开 API ----
@@ -129,6 +132,7 @@ def fill_template(
         print(f"[PromptRegistry] 模板 {name} 渲染失败: {e}")
         return None
 
+    record("template_rendered", template_name=template.name, template_version=template.version)
     return FilledPrompt(
         messages=[
             {"role": "system", "content": system},

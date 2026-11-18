@@ -29,6 +29,7 @@ vi.mock("@/lib/api-client", () => ({
     update: mocks.update,
   },
   thinkGuidanceApi: { listByRecord: mocks.guidance },
+  guidanceFeedbackApi: { listByRecord: vi.fn().mockResolvedValue([]) },
   echoApi: { listByRecord: mocks.echo },
   aiApi: { generateQuestions: mocks.generate },
   authApi: { me: vi.fn() },

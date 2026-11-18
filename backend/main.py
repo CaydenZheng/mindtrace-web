@@ -15,6 +15,7 @@ from sqlalchemy import text
 from config import CORS_ORIGINS, AI_API_KEY, SENTRY_DSN
 from database import engine
 from ai.client import AINotConfiguredError
+from ai.tracing import TraceMiddleware
 from routers import (
     auth_router,
     records_router,
@@ -23,6 +24,7 @@ from routers import (
     profile_router,
     ai_router,
     memory_router,
+    guidance_feedback_router,
 )
 
 # ---- 统一日志：AI 故障排查的关键基础设施 ----
@@ -81,8 +83,9 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Total-Count"],  # 分页：前端读取总数
+    expose_headers=["X-Total-Count", "X-Trace-Id"],
 )
+app.add_middleware(TraceMiddleware)
 
 # 注册路由
 app.include_router(auth_router)
@@ -92,6 +95,7 @@ app.include_router(echo_router)
 app.include_router(profile_router)
 app.include_router(ai_router)
 app.include_router(memory_router)
+app.include_router(guidance_feedback_router)
 
 
 @app.get("/api/health")

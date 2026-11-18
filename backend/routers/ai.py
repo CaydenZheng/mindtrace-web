@@ -41,6 +41,8 @@ from ai.telemetry import save_outcome
 from ai.grounding import reflection_issues, without_unverified_thinker
 from ai.retrieval import source_parts
 from ai.harness import EvaluationResult
+from ai.tracing import artifact, capture_usage, record as trace_event, traced
+from ai.generation_snapshot import snapshot as generation_snapshot
 
 router = APIRouter(prefix="/api/ai", tags=["AI"])
 
@@ -66,6 +68,7 @@ class AnalyzeAnswerRequestV3(BaseModel):
 
 
 @router.post("/generate-questions")
+@traced("generate_questions")
 async def generate_questions(
     body: GenerateQuestionsRequest,
     db: Session = Depends(get_db),
@@ -84,6 +87,11 @@ async def generate_questions(
     record_revision, generation = record.revision, record.guidance_generation
     user_profile = _format_user_profile_for_prompt(current_user.memory)
     sensitive_words = get_sensitive_words(current_user)
+    trace_event("personal_context", record_id=record_id, record_revision=record_revision,
+                user_data_revision=current_user.data_revision,
+                profile=artifact(anonymize_text(user_profile, sensitive_words)),
+                preferences=artifact({key: value for key, value in (current_user.preferences or {}).items()
+                                      if key in {"ai_tone", "max_tokens"}}))
 
     # 获取近期记录作为上下文（按时间正序，最早在前）
     recent_records = (
@@ -94,6 +102,7 @@ async def generate_questions(
         .all()
     )
     recent_records.reverse()
+    trace_event("recent_context_sources", records=[{"id": r.id, "revision": r.revision} for r in recent_records])
     recent_context = ""
     if recent_records:
         recent_context = "\n\n---\n\n".join(
@@ -108,47 +117,61 @@ async def generate_questions(
         raise HTTPException(status_code=429, detail=ctx.abort_reason)
 
     start_time = time.monotonic()
-    record_context = await get_record_context(record, db, sensitive_words)
-    filled = fill_template("generate_question", {
-        "recordContent": record_context,
-        "userProfile": user_profile,
-        "recentContext": recent_context,
-        "toneInstruction": get_tone_instruction(current_user.preferences),
-    })
-    raw, attempts = None, 0
-    if filled:
-        raw, attempts = await call_ai_with_retry(
-            anonymize_messages(filled.messages, sensitive_words),
-            max_tokens=resolve_max_tokens("generate_questions", current_user.preferences),
-            json_object=True, reasoning_effort="low",
-        )
+    generation_id = str(uuid.uuid4())
+    max_tokens = resolve_max_tokens("generate_questions", current_user.preferences)
+    messages = []
+    with capture_usage("guidance_generation") as generation_metrics:
+        record_context = await get_record_context(record, db, sensitive_words)
+        filled = fill_template("generate_question", {
+            "recordContent": record_context,
+            "userProfile": user_profile,
+            "recentContext": recent_context,
+            "toneInstruction": get_tone_instruction(current_user.preferences),
+        })
+        raw, attempts = None, 0
+        if filled:
+            messages = anonymize_messages(filled.messages, sensitive_words)
+            raw, attempts = await call_ai_with_retry(
+                messages,
+                max_tokens=max_tokens,
+                json_object=True, reasoning_effort="low",
+            )
 
-    parsed = validate_output(raw, QuestionsOutput)
-    recent_guidances = (
-        db.query(ThinkGuidance)
-        .filter(ThinkGuidance.user_id == current_user.id)
-        .order_by(ThinkGuidance.created_at.desc()).limit(3).all()
-    )
-    recent_questions = [q.get("text", "") for g in recent_guidances for q in (g.questions or [])]
-    eval_result = evaluate_generate_question(
-        raw, _extract_keywords([{"content": record.content}]), recent_questions,
-    ) if parsed else EvaluationResult()
-    accepted = parsed is not None and eval_result.level == "white"
-    if accepted:
-        questions = [parsed["main_question"], *parsed["extended_questions"]]
-        score = eval_result.score
-    else:
-        fb = get_fallback_question()
-        questions = [{"text": fb["question"], "style": "perspective"}]
-        score = 0.3
+        parsed = validate_output(raw, QuestionsOutput)
+        recent_guidances = (
+            db.query(ThinkGuidance)
+            .filter(ThinkGuidance.user_id == current_user.id)
+            .order_by(ThinkGuidance.created_at.desc()).limit(3).all()
+        )
+        recent_questions = [q.get("text", "") for g in recent_guidances for q in (g.questions or [])]
+        eval_result = evaluate_generate_question(
+            raw, _extract_keywords([{"content": record.content}]), recent_questions,
+        ) if parsed else EvaluationResult()
+        accepted = parsed is not None and eval_result.level == "white"
+        if accepted:
+            questions = [parsed["main_question"], *parsed["extended_questions"]]
+            score = eval_result.score
+        else:
+            fb = get_fallback_question()
+            questions = [{"text": fb["question"], "style": "perspective"}]
+            score = 0.3
+    questions = [{**question, "id": str(uuid.uuid4()), "generation_id": generation_id,
+                  "generation_metrics": generation_metrics} for question in questions]
+    frozen_input = generation_snapshot(generation_id=generation_id, operation="generate",
+        record_id=record_id, record_revision=record_revision, content=anonymize_text(record.content, sensitive_words),
+        messages=messages, filled=filled, max_tokens=max_tokens, output_ids=[q["id"] for q in questions])
+    frozen_input["accepted"] = accepted
+    frozen_input["metrics"] = generation_metrics
+    frozen_input["outputs"] = [{k: q[k] for k in ["id", "text", "style"] if k in q} for q in questions]
     guard_record(db, record_id, user_id, record_revision,
                  generation=("guidance_generation", generation))
 
     guidance = ThinkGuidance(
-        id=str(uuid.uuid4()),
+        id=generation_id,
         record_id=record_id,
         user_id=user_id,
         questions=questions,
+        generation_snapshot=frozen_input,
         harness_score=score,
         status="pending",
     )
@@ -159,11 +182,13 @@ async def generate_questions(
         error=None if accepted else ("AI output rejected" if raw else "AI unavailable"),
     )
     db.refresh(guidance)
-
+    trace_event("business_result", guidance_id=guidance.id, record_id=record_id,
+                persisted=True, output=artifact(_guidance_to_response(guidance)))
     return _guidance_to_response(guidance)
 
 
 @router.post("/analyze-answer")
+@traced("analyze_answer")
 async def analyze_answer_v3(
     body: AnalyzeAnswerRequestV3,
     db: Session = Depends(get_db),
@@ -296,7 +321,8 @@ async def analyze_answer_v3(
         update_guidance(db, guidance_id, user_id, guidance_revision,
                         {"questions": questions, "status": "answered"})
         db.commit()
-
+        trace_event("business_result", guidance_id=guidance_id, action="follow_up",
+                    persisted=True, output=artifact(follow_up_text))
         return {"success": True, "action": "follow_up", "content": follow_up_text}
 
     elif body.action == "summarize":
@@ -317,7 +343,8 @@ async def analyze_answer_v3(
         update_guidance(db, guidance_id, user_id, guidance_revision,
                         {"insight_summary": summary, "status": "summarized"})
         db.commit()
-
+        trace_event("business_result", guidance_id=guidance_id, action="summarize",
+                    persisted=True, output=artifact(summary))
         return {"success": True, "action": "summarize", "content": summary}
 
     else:

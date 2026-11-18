@@ -9,6 +9,7 @@ from typing import Literal, Optional, Type
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ai.safety import check_safety
+from ai.tracing import record
 
 
 class OutputModel(BaseModel):
@@ -86,10 +87,14 @@ def parse_complete_object(raw: str) -> Optional[dict]:
 
 def validate_output(raw: str, schema: Type[OutputModel]) -> Optional[dict]:
     if not raw or not check_safety(raw).safe:
+        record("output_validation", schema=schema.__name__, accepted=False, reason="empty_or_safety")
         return None
     try:
         parsed = schema.model_validate(parse_complete_object(raw)).model_dump()
         # Decode escaped Unicode before checking displayed strings too.
-        return parsed if check_safety(json.dumps(parsed, ensure_ascii=False)).safe else None
+        accepted = check_safety(json.dumps(parsed, ensure_ascii=False)).safe
+        record("output_validation", schema=schema.__name__, accepted=accepted)
+        return parsed if accepted else None
     except ValidationError:
+        record("output_validation", schema=schema.__name__, accepted=False, reason="schema")
         return None

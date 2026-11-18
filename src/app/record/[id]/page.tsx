@@ -22,7 +22,10 @@ import {
   echoApi,
   authApi,
   aiApi,
+  guidanceFeedbackApi,
+  QuestionFeedback as FeedbackEvent,
 } from "@/lib/api-client";
+import { QuestionFeedback } from "@/app/components/QuestionFeedback";
 import { showError } from "@/lib/toast-utils";
 import { handleEditorKeyDown } from "@/lib/text-editor";
 import { getDraftKey, loadDraft } from "@/lib/draft";
@@ -51,10 +54,12 @@ interface RecordData {
 interface Guidance {
   id: string;
   questions: Array<{
+    id?: string;
     text: string;
     style: string;
     answer?: string;
     follow_up?: string;
+    generation_metrics?: FeedbackEvent["metrics"];
   }>;
   insight_summary: {
     mirror: string;
@@ -80,6 +85,11 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
 
   const [record, setRecord] = useState<RecordData | null>(null);
   const [guidance, setGuidance] = useState<Guidance | null>(null);
+  const [feedbackEvents, setFeedbackEvents] = useState<FeedbackEvent[]>([]);
+  const [feedbackBusy, setFeedbackBusy] = useState(false);
+  const [previousDrafts, setPreviousDrafts] = useState<Record<string, string>>(
+    {},
+  );
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [answerInputs, setAnswerInputs] = useState<Record<number, string>>({});
@@ -143,11 +153,12 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
       if (currentRecordId.current !== recordId) return;
       const version = ++loadVersion.current;
       try {
-        const [rec, guidances, echos, nb] = await Promise.all([
+        const [rec, guidances, echos, nb, feedback] = await Promise.all([
           recordsApi.get(recordId),
           thinkGuidanceApi.listByRecord(recordId),
           echoApi.listByRecord(recordId),
           recordsApi.neighbors(recordId),
+          guidanceFeedbackApi.listByRecord(recordId).catch(() => []),
         ]);
         if (
           version !== loadVersion.current ||
@@ -179,6 +190,7 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
         }
         const g = guidances[0] || null;
         setGuidance(g);
+        setFeedbackEvents(feedback);
         setAnswerInputs((prev) => {
           const inputs: Record<number, string> = {};
           g?.questions.forEach((q: any, i: number) => {
@@ -281,7 +293,7 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
   };
 
   const handleFollowUp = async () => {
-    if (!guidance) return;
+    if (!guidance || feedbackBusy || followingUp || summarizing) return;
     setFollowingUp(true);
     try {
       await aiApi.analyzeAnswer(guidance.id, "follow_up");
@@ -294,7 +306,7 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
   };
 
   const handleSummarize = async () => {
-    if (!guidance) return;
+    if (!guidance || feedbackBusy || followingUp || summarizing) return;
     setSummarizing(true);
     try {
       await aiApi.analyzeAnswer(guidance.id, "summarize");
@@ -697,9 +709,13 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
               ) : (
                 <div className="space-y-4">
                   {guidance.questions.map((q, i) => (
-                    <div key={i} className="space-y-3">
-                      <div className="bg-white/60 dark:bg-[var(--card)]/60 rounded-[10px] p-5 border border-[var(--border)] space-y-3">
-                        <p className="text-[var(--foreground)] font-medium leading-relaxed">
+                    <div key={`${guidance.id}:${i}`} className="space-y-3">
+                      <div className="bg-[var(--card)] [--input-background:var(--muted)] rounded-[10px] p-5 border border-[var(--border)] space-y-3">
+                        <p
+                          id={`guidance-question-${i}`}
+                          tabIndex={-1}
+                          className="text-[var(--foreground)] font-medium leading-relaxed"
+                        >
                           {i === 0 ? "💡 " : "↳ "}
                           {q.text}
                         </p>
@@ -722,6 +738,7 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
                               </div>
                             )}
                             <textarea
+                              disabled={feedbackBusy}
                               value={answerInputs[i] || ""}
                               onChange={(e) =>
                                 setAnswerInputs((prev) => ({
@@ -736,10 +753,15 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
                                   : "border-transparent focus:border-[var(--primary)]/30"
                               }`}
                             />
+                          </div>
+                        )}
+                        <div className="flex items-center gap-2">
+                          {!q.answer && (
                             <button
                               onClick={() => handleAnswer(i)}
                               disabled={
                                 !answerInputs[i]?.trim() ||
+                                feedbackBusy ||
                                 submittingAnswer === i
                               }
                               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-40 transition-all"
@@ -747,8 +769,84 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
                               <MessageCircle className="w-3.5 h-3.5" />
                               {submittingAnswer === i ? "提交中..." : "回答"}
                             </button>
+                          )}
+                          <div className="ml-auto min-w-0">
+                            <QuestionFeedback
+                              guidanceId={guidance.id}
+                              questionIndex={i}
+                              questionText={q.text}
+                              generationMetrics={q.generation_metrics}
+                              events={feedbackEvents.filter(
+                                (event) =>
+                                  event.source_question.id ===
+                                  (q.id || `${guidance.id}:${i}`),
+                              )}
+                              previous={feedbackEvents.find(
+                                (event) =>
+                                  event.result_question?.id === q.id && !!q.id,
+                              )}
+                              previousDraft={
+                                previousDrafts[
+                                  feedbackEvents.find(
+                                    (event) =>
+                                      event.result_question?.id === q.id &&
+                                      !!q.id,
+                                  )?.id || ""
+                                ]
+                              }
+                              disabled={
+                                feedbackBusy ||
+                                generating ||
+                                followingUp ||
+                                summarizing ||
+                                submittingAnswer !== null
+                              }
+                              onBusy={setFeedbackBusy}
+                              onSaved={(event) =>
+                                setFeedbackEvents((previous) => [
+                                  ...previous.filter(
+                                    (item) => item.id !== event.id,
+                                  ),
+                                  event,
+                                ])
+                              }
+                              onGenerated={(event) => {
+                                if (
+                                  currentRecordId.current !== recordId ||
+                                  !event.guidance
+                                )
+                                  return;
+                                ++loadVersion.current;
+                                setPreviousDrafts((previous) => ({
+                                  ...previous,
+                                  [event.id]: answerInputs[i] || "",
+                                }));
+                                setGuidance(event.guidance);
+                                setAnswerInputs((previous) =>
+                                  Object.fromEntries(
+                                    event.guidance.questions.map(
+                                      (
+                                        question: Guidance["questions"][number],
+                                        index: number,
+                                      ) => [
+                                        index,
+                                        question.answer ||
+                                          (index === i
+                                            ? ""
+                                            : previous[index] || ""),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                                requestAnimationFrame(() =>
+                                  document
+                                    .getElementById(`guidance-question-${i}`)
+                                    ?.focus(),
+                                );
+                              }}
+                            />
                           </div>
-                        )}
+                        </div>
                       </div>
                       {q.follow_up && (
                         <div className="ml-6 bg-[var(--accent)]/10 rounded-[10px] p-5 border border-[var(--accent)]/20 space-y-1">
@@ -768,7 +866,7 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
                       {hasPendingFollowUp && (
                         <button
                           onClick={handleFollowUp}
-                          disabled={followingUp}
+                          disabled={followingUp || summarizing || feedbackBusy}
                           className="w-full py-3 rounded-xl border border-[var(--accent)]/50 text-[var(--primary)] hover:bg-[var(--accent)]/10 transition-all text-sm disabled:opacity-50 flex items-center justify-center gap-2"
                         >
                           <ChevronRight className="w-4 h-4" />
@@ -781,7 +879,7 @@ function RecordDetailContent({ recordId }: { recordId: string }) {
                       )}
                       <button
                         onClick={handleSummarize}
-                        disabled={summarizing}
+                        disabled={summarizing || followingUp || feedbackBusy}
                         className="w-full py-3 rounded-xl border border-[var(--primary)]/30 text-[var(--primary)] hover:bg-[var(--primary)]/5 transition-all text-sm disabled:opacity-50 flex items-center justify-center gap-2"
                       >
                         <Sparkles className="w-4 h-4" />

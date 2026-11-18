@@ -17,6 +17,7 @@ from database import get_db
 from models.user import User
 from models.record import Record
 from models.think_guidance import ThinkGuidance
+from models.guidance_feedback import GuidanceFeedback
 from models.echo import Echo
 from models.ai_evaluation import AIEvaluation
 from models.fault_snapshot import FaultSnapshot
@@ -368,6 +369,7 @@ def export_data(
         "records": [_row_to_dict(r) for r in records],
         "think_guidances": [_row_to_dict(g) for g in guidances],
         "echos": [_row_to_dict(e) for e in echos],
+        "guidance_feedback": [_row_to_dict(item) for item in db.query(GuidanceFeedback).filter_by(user_id=current_user.id).all()],
     }
     date_str = datetime.now(timezone.utc).strftime("%Y%m%d")
 
@@ -402,6 +404,7 @@ def delete_account(
     user_id = current_user.id
     db.query(Echo).filter(Echo.user_id == user_id).delete()
     db.query(ThinkGuidance).filter(ThinkGuidance.user_id == user_id).delete()
+    db.query(GuidanceFeedback).filter(GuidanceFeedback.user_id == user_id).delete()
     db.query(Record).filter(Record.user_id == user_id).delete()
     db.query(AIEvaluation).filter(AIEvaluation.user_id == user_id).delete()
     db.query(FaultSnapshot).filter(FaultSnapshot.user_id == user_id).delete()

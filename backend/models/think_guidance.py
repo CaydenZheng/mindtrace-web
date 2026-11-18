@@ -17,6 +17,8 @@ class ThinkGuidance(Base):
     revision = Column(Integer, nullable=False, default=0, server_default="0")
     # questions: [{"text": "问题", "style": "explore|connect|challenge|perspective", "answer": "用户回答", "follow_up": "追问内容"}]
     questions = Column(JSON, default=list)
+    # Frozen sanitized inputs; legacy rows remain unknown, never reconstructed from edited records.
+    generation_snapshot = Column(JSON, nullable=True)
     # insight_summary: {"mirror": "", "blind_spot": "", "thread": ""}
     insight_summary = Column(JSON, default=None)
     harness_score = Column(Float, default=0.0)

@@ -5,13 +5,16 @@ from sqlalchemy import update
 from models.record import Record
 from models.think_guidance import ThinkGuidance
 from models.user import User
+from ai.tracing import record, traced
 
 
 def conflict(db):
+    record("state_conflict", http_status=409)
     db.rollback()
     raise HTTPException(409, "内容已变化，本次结果未保存，请刷新后重试")
 
 
+@traced("guard_record")
 def guard_record(db, record_id, user_id, revision, *, generation=None, values=None):
     """Acquire the write lock with a version check; caller commits derived data too."""
     statement = update(Record).where(
@@ -30,6 +33,7 @@ def guard_record(db, record_id, user_id, revision, *, generation=None, values=No
         conflict(db)
 
 
+@traced("update_guidance")
 def update_guidance(db, guidance_id, user_id, revision, values):
     result = db.execute(update(ThinkGuidance).where(
         ThinkGuidance.id == guidance_id, ThinkGuidance.user_id == user_id,
@@ -47,6 +51,7 @@ def bump_user_revision(db, user_id):
         conflict(db)
 
 
+@traced("update_memory")
 def update_memory(db, user_id, revision, memory):
     result = db.execute(update(User).where(
         User.id == user_id, User.data_revision == revision, User.is_active == True,

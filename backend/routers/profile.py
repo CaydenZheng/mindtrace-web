@@ -31,6 +31,7 @@ from ai.telemetry import save_outcome
 from ai.retrieval import source_parts
 from ai.grounding import reflection_issues
 from ai.hooks import RateLimitHook, HookContext
+from ai.tracing import artifact, record as trace_event, traced, trace_scope
 
 _profile_limiter = RateLimitHook()
 
@@ -148,6 +149,7 @@ async def refresh_profile(
     )
 
 
+@traced("refresh_profile")
 async def _refresh_profile_logic(db: Session, user: User) -> tuple:
     """画像刷新核心逻辑（手动/后台共用）。
 
@@ -224,6 +226,8 @@ async def _refresh_profile_logic(db: Session, user: User) -> tuple:
     update_memory(db, user_id, data_revision, json.dumps(profile_data, ensure_ascii=False))
     db.commit()
 
+    trace_event("business_result", persisted=True, output=artifact(profile_data),
+                source_records=[{"id": r.id, "revision": r.revision} for r in records])
     return trait_desc, mental_model, count
 
 
@@ -236,7 +240,8 @@ async def refresh_profile_background(user_id: str):
         user = db.query(User).filter(User.id == user_id).first()
         if not user:
             return
-        await _refresh_profile_logic(db, user)
+        with trace_scope("background_profile"):
+            await _refresh_profile_logic(db, user)
         print(f"[Profile] 后台刷新完成 (user={user_id[:8]})")
     except HTTPException as e:
         print(f"[Profile] 后台刷新跳过: {e.detail}")

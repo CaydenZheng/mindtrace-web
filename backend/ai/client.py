@@ -9,6 +9,7 @@ from typing import Optional, Tuple
 import httpx
 import sentry_sdk
 from config import AI_API_KEY, AI_BASE_URL, AI_MODEL
+from ai.tracing import ProviderDispatchBlocked, artifact, record, span, traced
 
 logger = logging.getLogger("mindtrace.ai")  # AI 调用统一日志
 
@@ -38,6 +39,34 @@ async def _post_chat(url: str, payload: dict) -> dict:
         return response.json()
 
 
+async def _request_chat(url, payload, reason):
+    with span("provider_call", reason=reason) as observation:
+        observation["attributes"]["request"] = {
+            key: value for key, value in payload.items() if key in {
+                "model", "max_tokens", "temperature", "reasoning_effort", "thinking", "response_format"
+            }
+        }
+        observation["attributes"]["messages"] = artifact(payload["messages"])
+        try:
+            data = await _post_chat(url, payload)
+        except ProviderDispatchBlocked:
+            observation["attributes"]["dispatch_blocked"] = True
+            raise
+        except httpx.HTTPStatusError as error:
+            observation["attributes"]["http_status"] = error.response.status_code
+            raise
+        choices = data.get("choices") or []
+        first = choices[0] if choices else {}
+        observation["attributes"].update({
+            "response_id": data.get("id"), "provider_model": data.get("model"),
+            "usage": data.get("usage"), "finish_reason": first.get("finish_reason"),
+            "provider_error_present": bool(data.get("error")),
+            "content": artifact(first.get("message", {}).get("content")),
+        })
+        return data
+
+
+@traced("model_call")
 async def call_ai(messages: list, max_tokens: int = 1024, json_object: bool = False, disable_thinking: bool = False, reasoning_effort: str = "high") -> Optional[str]:
     """调用 OpenAI 兼容 Chat API，返回 content 字符串
 
@@ -81,7 +110,7 @@ async def call_ai(messages: list, max_tokens: int = 1024, json_object: bool = Fa
         else:
             payload["reasoning_effort"] = reasoning_effort
 
-        data = await _post_chat(url, payload)
+        data = await _request_chat(url, payload, "initial")
 
         if data.get("error") or not data.get("choices"):
             logger.error("[AI] 接口返回错误或缺少 choices")
@@ -95,7 +124,7 @@ async def call_ai(messages: list, max_tokens: int = 1024, json_object: bool = Fa
             logger.warning("[AI] reasoning 吃满 max_tokens，关闭思考模式重试")
             payload.pop("reasoning_effort", None)
             payload["thinking"] = {"type": "disabled"}
-            data = await _post_chat(url, payload)
+            data = await _request_chat(url, payload, "empty_content_disable_thinking")
             if data.get("error") or not data.get("choices"):
                 logger.error("[AI] 降级重试返回错误或缺少 choices")
                 return None
@@ -110,6 +139,7 @@ async def call_ai(messages: list, max_tokens: int = 1024, json_object: bool = Fa
         return None
 
 
+@traced("model_operation")
 async def call_ai_with_retry(messages: list, max_tokens: int = 1024, json_object: bool = False, disable_thinking: bool = False, reasoning_effort: str = "high") -> Tuple[Optional[str], int]:
     """
     带重试的 AI 调用
@@ -126,6 +156,7 @@ async def call_ai_with_retry(messages: list, max_tokens: int = 1024, json_object
     request_messages = [dict(message) for message in messages]
     deadline = time.monotonic() + AI_CALL_TIMEOUT_SECONDS
     for attempt in range(MAX_RETRIES + 1):
+        record("retry_attempt", outer_attempt=attempt + 1)
         try:
             result = await asyncio.wait_for(
                 call_ai(request_messages, max_tokens=max_tokens, json_object=json_object,

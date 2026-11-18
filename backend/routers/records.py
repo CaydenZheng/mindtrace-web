@@ -13,6 +13,7 @@ from sqlalchemy import func
 from database import get_db
 from models.record import Record
 from models.think_guidance import ThinkGuidance
+from models.guidance_feedback import GuidanceFeedback
 from models.user import User
 from schemas.record import RecordCreate, RecordUpdate, RecordOut, RecordDate
 from middleware.auth import get_current_user
@@ -263,6 +264,7 @@ def update_record(
 
     # 如果要求清空关联数据
     if clear_guidance:
+        db.query(GuidanceFeedback).filter(GuidanceFeedback.record_id == record_id).delete()
         db.query(ThinkGuidance).filter(ThinkGuidance.record_id == record_id).delete()
     db.commit()
 
@@ -290,6 +292,7 @@ def delete_record(
     bump_user_revision(db, current_user.id)
     invalidate_record_echoes(db, current_user.id, record_id)
     db.query(ThinkGuidance).filter(ThinkGuidance.record_id == record_id).delete()
+    db.query(GuidanceFeedback).filter(GuidanceFeedback.record_id == record_id).delete()
     invalidate_profile(db, current_user.id)
     db.delete(record)
     db.commit()

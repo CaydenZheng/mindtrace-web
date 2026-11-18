@@ -249,6 +249,69 @@ export const thinkGuidanceApi = {
     api.post<any>(`/api/think-guidance/${guidanceId}/summarize`, {}),
 };
 
+export interface QuestionFeedback {
+  id: string;
+  guidance_id: string;
+  question_index: number;
+  action: "accepted" | "rejected" | "regenerate";
+  status: "recorded" | "pending" | "succeeded" | "failed";
+  request: FeedbackInput;
+  source_question: { id: string; text: string; answer?: string };
+  result_guidance_id: string | null;
+  result_question: { id: string; text: string } | null;
+  comparison: "new" | "old" | "tie" | "both_bad" | null;
+  revision: number;
+  error_code: string | null;
+  metrics?: {
+    elapsed_ms?: number;
+    usage_summary?: {
+      total_tokens: number | null;
+      known_total_tokens: number;
+      usage_unknown_attempts: number;
+    };
+  };
+  guidance?: any;
+}
+
+export interface FeedbackInput {
+  operation_id: string;
+  question_index: number;
+  question_text: string;
+  action: "accepted" | "rejected" | "regenerate";
+  rating: "accepted" | "rejected" | null;
+  reason: "unspecified" | "misunderstood" | "unclear" | "no_progress";
+  comment: string;
+  visible_elapsed_ms: number;
+}
+
+export const guidanceFeedbackApi = {
+  listByRecord: (recordId: string) =>
+    api.get<QuestionFeedback[]>(
+      `/api/think-guidance/record/${recordId}/feedback`,
+    ),
+  submit: (guidanceId: string, body: FeedbackInput) =>
+    api.post<QuestionFeedback>(
+      `/api/think-guidance/${guidanceId}/feedback`,
+      body,
+    ),
+  get: (id: string) =>
+    api.get<QuestionFeedback>(`/api/think-guidance/feedback/${id}`),
+  compare: (
+    id: string,
+    choice: NonNullable<QuestionFeedback["comparison"]>,
+    revision: number,
+  ) =>
+    api.post<QuestionFeedback>(
+      `/api/think-guidance/feedback/${id}/comparison`,
+      { choice, revision },
+    ),
+  receipt: (id: string, elapsedMs: number) =>
+    api.post<{ saved: boolean }>(`/api/think-guidance/feedback/${id}/receipt`, {
+      elapsed_ms: elapsedMs,
+    }),
+  metrics: () => api.get<any>("/api/think-guidance/feedback/metrics"),
+};
+
 // Echo (新增)
 export const echoApi = {
   listByRecord: (recordId: string) =>

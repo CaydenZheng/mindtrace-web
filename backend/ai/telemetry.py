@@ -5,6 +5,7 @@ import uuid
 
 from models.ai_evaluation import AIEvaluation
 from models.fault_snapshot import FaultSnapshot
+from ai.tracing import record
 
 
 def save_outcome(db, user_id, request_type, filled, started, retries=0,
@@ -16,6 +17,8 @@ def save_outcome(db, user_id, request_type, filled, started, retries=0,
     if checks is not None:
         details.update({"scope": "structure_safety_and_explicit_rules", "checks": checks,
                         "semantic_quality_verified": False})
+    record("output_decision", request_type=request_type, accepted=accepted,
+           fallback=fallback, checks=details, outer_attempts=retries + 1)
     db.add(AIEvaluation(
         id=str(uuid.uuid4()), user_id=user_id, request_type=request_type,
         template_name=filled.template_name if filled else "",

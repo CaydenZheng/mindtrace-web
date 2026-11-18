@@ -36,6 +36,7 @@ from ai.output import validate_output, EchoOutput
 from ai.telemetry import save_outcome
 from ai.retrieval import rank_records, excerpt, source_parts
 from ai.grounding import reflection_issues
+from ai.tracing import artifact, record as trace_event, traced
 
 # 回响端点独立 Hook 管线（echo 与 generate/analyze 限流分桶）
 _echo_pipeline = create_default_pipeline()
@@ -125,6 +126,7 @@ def get_echo(
 
 
 @router.post("/generate/{record_id}")
+@traced("generate_echo")
 async def generate_echo(
     record_id: str,
     db: Session = Depends(get_db),
@@ -166,6 +168,8 @@ async def generate_echo(
     # 画像不能单独触发关联，也不作为回响的事实来源。
     user_profile_prompt = ""
     related_records = _match_related_records(record, keywords, db, current_user.id, current_user.memory)
+    trace_event("retrieval_result", candidates=[{"id": r.id, "revision": r.revision} for r in related_records],
+                keyword_extraction_failed=extraction_failed)
 
     # 4. 没有候选：返回空态（不落库），文案带真实数据
     if not related_records:
@@ -183,6 +187,7 @@ async def generate_echo(
                 f"已尝试在最近 {scanned} 条记录中寻找关联，没有找到主题相近的。"
                 f"多写几篇关于『{theme}』的记录，回响会更容易出现。"
             )
+        trace_event("business_result", empty=True, reason="no_candidates", persisted=False)
         return {"empty": True, "message": message, "scanned": scanned, "theme": theme}
 
     # 5. 格式化相关记录
@@ -245,6 +250,7 @@ async def generate_echo(
     # selected_indices 为空数组（AI 认为都不相关）→ 空态
     if not selected_indices:
         db.commit()
+        trace_event("business_result", empty=True, reason="model_selected_none", persisted=False)
         scanned = db.query(Record).filter(
             Record.user_id == current_user.id,
             Record.is_deleted == False,
@@ -281,13 +287,16 @@ async def generate_echo(
     db.add(echo)
     db.commit()
     db.refresh(echo)
-    return _to_out(echo, db)
+    result = _to_out(echo, db)
+    trace_event("business_result", echo_id=echo.id, persisted=True, output=artifact(result.model_dump(mode="json")))
+    return result
 
 
 # ============================================================
 # 辅助函数
 # ============================================================
 
+@traced("extract_keywords")
 async def _extract_and_save_keywords(record: Record, db: Session, sensitive_words=None) -> tuple:
     """提取记录关键词并保存。
 
