@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MindTrace主问题复核</title>
+  <style>
+    :root {
+      --bg: #f5f5f2;
+      --surface: #fff;
+      --text: #202b2b;
+      --muted: #4f5e5e;
+      --border: #a9b5b5;
+      --accent: #145b5c;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: Inter, "Microsoft YaHei", sans-serif;
+      font-size: 16px;
+      line-height: 1.7;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+    }
+    main {
+      max-width: 1080px;
+      margin: auto;
+      padding: 28px 20px 60px;
+    }
+    h1 {
+      font-size: 28px;
+    }
+    nav,
+    .actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    button,
+    select,
+    textarea {
+      font: inherit;
+      color: var(--text);
+      min-height: 44px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      padding: 8px 12px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover {
+      background: #e5eded;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    :focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+    article,
+    fieldset {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      margin: 20px 0;
+    }
+    fieldset {
+      min-width: 0;
+    }
+    legend {
+      font-weight: 600;
+    }
+    .pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .pair fieldset {
+      margin: 0;
+    }
+    .source {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    label {
+      display: block;
+      margin: 12px 0 6px;
+    }
+    select,
+    textarea {
+      width: 100%;
+    }
+    textarea {
+      min-height: 90px;
+    }
+    .muted {
+      color: var(--muted);
+    }
+    #status {
+      min-height: 28px;
+    }
+    @media (max-width: 650px) {
+      .pair {
+        grid-template-columns: 1fr;
+      }
+      main {
+        padding: 20px 14px;
+      }
+      h1 {
+        font-size: 24px;
+      }
+    }
+  </style>
+  <main>
+    <h1>主问题复核</h1>
+    <p class="muted">
+      左右顺序已打乱。只评价当前展示的主问题。可跳过，原因选填。导出文件后可继续导入恢复。
+    </p>
+    <nav aria-label="案例导航">
+      <button id="prev">上一篇</button
+      ><label for="case" style="margin: 0">选择案例</label
+      ><select id="case" style="width: auto"></select
+      ><button id="next">下一篇</button>
+    </nav>
+    <article>
+      <h2 id="heading"></h2>
+      <div id="source" class="source"></div>
+    </article>
+    <div class="pair">
+      <fieldset>
+        <legend>左侧问题</legend>
+        <p id="left"></p>
+        <label for="leftRating">回答意愿</label
+        ><select id="leftRating">
+          <option value="">暂未评价</option>
+          <option value="accepted">愿意回答</option>
+          <option value="borderline">勉强可以</option>
+          <option value="rejected">不愿意回答</option>
+        </select>
+      </fieldset>
+      <fieldset>
+        <legend>右侧问题</legend>
+        <p id="right"></p>
+        <label for="rightRating">回答意愿</label
+        ><select id="rightRating">
+          <option value="">暂未评价</option>
+          <option value="accepted">愿意回答</option>
+          <option value="borderline">勉强可以</option>
+          <option value="rejected">不愿意回答</option>
+        </select>
+      </fieldset>
+    </div>
+    <label for="preference">两条问题比较</label
+    ><select id="preference">
+      <option value="">暂未评价</option>
+      <option value="left">左侧更好</option>
+      <option value="right">右侧更好</option>
+      <option value="tie">差不多</option>
+      <option value="both_bad">两个都不好</option>
+    </select>
+    <label for="comment">原因或补充，可选</label
+    ><textarea id="comment"></textarea>
+    <p id="status" role="status" aria-live="polite"></p>
+    <div class="actions">
+      <button id="download">导出评价JSON</button
+      ><label for="restore" style="margin: 0">恢复已导出的评价</label
+      ><input id="restore" type="file" accept="application/json,.json" />
+    </div>
+  </main>
+  <script type="application/json" id="data">
+    __REVIEW_DATA__
+  </script>
+  <script>
+    const bundle = JSON.parse(document.getElementById("data").textContent);
+    const fields = ["leftRating", "rightRating", "preference", "comment"];
+    const elements = Object.fromEntries(
+      [
+        "case",
+        "prev",
+        "next",
+        "heading",
+        "source",
+        "left",
+        "right",
+        "status",
+        "download",
+        "restore",
+        ...fields,
+      ].map((id) => [id, document.getElementById(id)]),
+    );
+    let index = 0;
+    let dirty = false;
+    const answers = new Map();
+    for (const item of bundle.items) {
+      const option = document.createElement("option");
+      option.value = item.case_id;
+      option.textContent = item.case_id;
+      elements.case.append(option);
+    }
+    function save() {
+      const item = bundle.items[index];
+      answers.set(item.case_id, {
+        case_id: item.case_id,
+        question_ids: item.options.map((q) => q.question_id),
+        acceptance: [
+          elements.leftRating.value || null,
+          elements.rightRating.value || null,
+        ],
+        preference: elements.preference.value || null,
+        comment: elements.comment.value,
+      });
+    }
+    function show() {
+      const item = bundle.items[index];
+      const answer = answers.get(item.case_id);
+      elements.case.value = item.case_id;
+      elements.heading.textContent = item.case_id;
+      elements.source.textContent = item.content;
+      elements.left.textContent = item.options[0].text;
+      elements.right.textContent = item.options[1].text;
+      elements.leftRating.value = answer?.acceptance[0] || "";
+      elements.rightRating.value = answer?.acceptance[1] || "";
+      elements.preference.value = answer?.preference || "";
+      elements.comment.value = answer?.comment || "";
+      elements.prev.disabled = index === 0;
+      elements.next.disabled = index === bundle.items.length - 1;
+    }
+    for (const field of fields)
+      elements[field].addEventListener("input", () => {
+        save();
+        dirty = true;
+        elements.status.textContent = "评价已记录在当前页面，请导出文件保存。";
+      });
+    elements.prev.onclick = () => {
+      save();
+      index--;
+      show();
+    };
+    elements.next.onclick = () => {
+      save();
+      index++;
+      show();
+    };
+    elements.case.onchange = () => {
+      save();
+      index = bundle.items.findIndex((i) => i.case_id === elements.case.value);
+      show();
+    };
+    elements.download.onclick = () => {
+      save();
+      const result = {
+        schema_version: "1.0",
+        bundle_id: bundle.bundle_id,
+        exported_at: new Date().toISOString(),
+        items: [...answers.values()],
+      };
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(result, null, 2)], {
+          type: "application/json",
+        }),
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "mindtrace-author-review.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      dirty = false;
+      elements.status.textContent = "已发起下载，请保留评价JSON文件。";
+    };
+    elements.restore.onchange = async () => {
+      try {
+        const value = JSON.parse(await elements.restore.files[0].text());
+        if (
+          value.bundle_id !== bundle.bundle_id ||
+          value.schema_version !== "1.0" ||
+          !Array.isArray(value.items)
+        )
+          throw Error("文件与本批问题不匹配");
+        const imported = new Map();
+        for (const row of value.items) {
+          const item = bundle.items.find((i) => i.case_id === row.case_id);
+          if (
+            !item ||
+            imported.has(row.case_id) ||
+            JSON.stringify(row.question_ids) !==
+              JSON.stringify(item.options.map((q) => q.question_id))
+          )
+            throw Error("问题标识不匹配");
+          if (
+            !Array.isArray(row.acceptance) ||
+            row.acceptance.length !== 2 ||
+            row.acceptance.some(
+              (r) => ![null, "accepted", "borderline", "rejected"].includes(r),
+            )
+          )
+            throw Error("评价值无效");
+          if (
+            ![null, "left", "right", "tie", "both_bad"].includes(
+              row.preference,
+            ) ||
+            typeof row.comment !== "string"
+          )
+            throw Error("评价格式无效");
+          imported.set(row.case_id, row);
+        }
+        for (const [key, row] of imported) answers.set(key, row);
+        show();
+        dirty = true;
+        elements.status.textContent = "已恢复评价。";
+      } catch (error) {
+        elements.status.textContent = "恢复失败，请检查评价文件。";
+      }
+    };
+    window.addEventListener("beforeunload", (event) => {
+      if (dirty) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    });
+    show();
+  </script>
+</html>

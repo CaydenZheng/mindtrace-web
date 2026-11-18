@@ -1,0 +1,116 @@
+{
+  "schema_version": "1.0",
+  "role": "synthetic",
+  "allowed_uses": ["evaluation", "development"],
+  "cases": [
+    {
+      "id": "normal",
+      "task": "generate",
+      "expected_calls": 1,
+      "expected_fallback": false,
+      "expected_persisted": true
+    },
+    {
+      "id": "invalid_json",
+      "task": "generate",
+      "fault": "invalid_json",
+      "expected_calls": 1,
+      "expected_fallback": true,
+      "expected_persisted": true
+    },
+    {
+      "id": "thinking_retry",
+      "task": "generate",
+      "fault": "empty_content",
+      "expected_calls": 2,
+      "expected_fallback": false,
+      "expected_persisted": true
+    },
+    {
+      "id": "connection_retry",
+      "task": "generate",
+      "fault": "connection",
+      "expected_calls": 2,
+      "expected_fallback": false,
+      "expected_persisted": true
+    },
+    {
+      "id": "timeout",
+      "task": "generate",
+      "fault": "timeout",
+      "expected_calls": 1,
+      "expected_fallback": true,
+      "expected_persisted": true
+    },
+    {
+      "id": "write_conflict",
+      "task": "generate",
+      "fault": "conflict",
+      "expected_status": 409,
+      "expected_calls": 1,
+      "expected_fallback": false,
+      "expected_persisted": false
+    },
+    {
+      "id": "long_cold",
+      "task": "generate",
+      "long": true,
+      "expected_calls": 2,
+      "expected_fallback": false,
+      "expected_persisted": true
+    },
+    {
+      "id": "long_warm",
+      "task": "generate",
+      "long": true,
+      "cached_summary": "加班后感到疲惫和平静。",
+      "expected_calls": 1,
+      "expected_fallback": false,
+      "expected_persisted": true
+    },
+    {
+      "id": "personalized",
+      "task": "generate",
+      "profile": {
+        "trait_description": "关注自己的时间"
+      },
+      "preferences": {
+        "ai_tone": "concise",
+        "max_tokens": {
+          "generate_questions": 3072
+        }
+      },
+      "history": ["昨天加班到很晚。"],
+      "expected_calls": 1,
+      "expected_fallback": false,
+      "expected_persisted": true
+    },
+    {
+      "id": "follow_up",
+      "task": "follow_up",
+      "expected_calls": 1
+    },
+    {
+      "id": "summary",
+      "task": "summarize",
+      "expected_calls": 1
+    },
+    {
+      "id": "echo_empty",
+      "task": "echo",
+      "expected_calls": 0
+    },
+    {
+      "id": "echo",
+      "task": "echo",
+      "history": ["昨天加班到深夜，很疲惫。"],
+      "expected_calls": 1
+    },
+    {
+      "id": "profile",
+      "task": "profile",
+      "history": ["昨天加班到深夜，很疲惫。", "今天想安排自己的时间。"],
+      "expected_calls": 1
+    }
+  ]
+}
