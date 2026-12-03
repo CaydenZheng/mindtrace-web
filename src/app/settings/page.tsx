@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, LogOut, Download, Trash2 } from "lucide-react";
 import { AuthGuard } from "@/app/components/AuthGuard";
@@ -280,6 +281,12 @@ export default function SettingsPage() {
         </header>
 
         <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
+          <Link
+            href="/evaluations"
+            className="block rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 text-sm font-medium hover:underline"
+          >
+            评测工作台
+          </Link>
           {!user && <p role="alert">设置加载失败，请刷新页面后重试。</p>}
           <fieldset disabled={saving || !user} className="space-y-6">
             {saving && (

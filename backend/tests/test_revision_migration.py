@@ -36,7 +36,10 @@ def test_versions_upgrade_existing_and_empty_sqlite(tmp_path):
     env["DATABASE_URL"] = "sqlite:///" + database.as_posix()
     upgrade("head")
     with closing(sqlite3.connect(database)) as db:
-        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("a7b8c9d0e1f2",)
+        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("b9e1a2d3f406",)
+        tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        assert {"evaluation_assets", "evaluation_runs", "evaluation_tasks", "evaluation_attempts",
+                "evaluation_regressions", "evaluation_reviews"} <= tables
         assert "input_record_ids" in {row[1] for row in db.execute("PRAGMA table_info(echos)")}
         assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
 

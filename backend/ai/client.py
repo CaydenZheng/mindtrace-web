@@ -67,7 +67,7 @@ async def _request_chat(url, payload, reason):
 
 
 @traced("model_call")
-async def call_ai(messages: list, max_tokens: int = 1024, json_object: bool = False, disable_thinking: bool = False, reasoning_effort: str = "high") -> Optional[str]:
+async def call_ai(messages: list, max_tokens: int = 1024, json_object: bool = False, disable_thinking: bool = False, reasoning_effort: str = "high", *, model: str | None = None) -> Optional[str]:
     """调用 OpenAI 兼容 Chat API，返回 content 字符串
 
     Args:
@@ -95,10 +95,11 @@ async def call_ai(messages: list, max_tokens: int = 1024, json_object: bool = Fa
 
     try:
         url = f"{AI_BASE_URL}/chat/completions"
-        logger.info("[AI] → %s | model=%s | msgs=%d | max_tokens=%s | json_object=%s | thinking=%s | effort=%s", url, AI_MODEL, len(messages), max_tokens, json_object, "off" if disable_thinking else "on", reasoning_effort)
+        selected_model = model or AI_MODEL
+        logger.info("[AI] → %s | model=%s | msgs=%d | max_tokens=%s | json_object=%s | thinking=%s | effort=%s", url, selected_model, len(messages), max_tokens, json_object, "off" if disable_thinking else "on", reasoning_effort)
 
         payload = {
-            "model": AI_MODEL,
+            "model": selected_model,
             "messages": messages,
             "temperature": 0.7,
             "max_tokens": max_tokens,
@@ -140,7 +141,7 @@ async def call_ai(messages: list, max_tokens: int = 1024, json_object: bool = Fa
 
 
 @traced("model_operation")
-async def call_ai_with_retry(messages: list, max_tokens: int = 1024, json_object: bool = False, disable_thinking: bool = False, reasoning_effort: str = "high") -> Tuple[Optional[str], int]:
+async def call_ai_with_retry(messages: list, max_tokens: int = 1024, json_object: bool = False, disable_thinking: bool = False, reasoning_effort: str = "high", *, model: str | None = None, max_retries: int | None = None) -> Tuple[Optional[str], int]:
     """
     带重试的 AI 调用
     首次失败 → 按 json_object 区分 JSON 与纯文本输出契约
@@ -155,12 +156,14 @@ async def call_ai_with_retry(messages: list, max_tokens: int = 1024, json_object
     """
     request_messages = [dict(message) for message in messages]
     deadline = time.monotonic() + AI_CALL_TIMEOUT_SECONDS
-    for attempt in range(MAX_RETRIES + 1):
+    allowed_retries = MAX_RETRIES if max_retries is None else max_retries
+    model_options = {} if model is None else {"model": model}
+    for attempt in range(allowed_retries + 1):
         record("retry_attempt", outer_attempt=attempt + 1)
         try:
             result = await asyncio.wait_for(
                 call_ai(request_messages, max_tokens=max_tokens, json_object=json_object,
-                        disable_thinking=disable_thinking, reasoning_effort=reasoning_effort),
+                        disable_thinking=disable_thinking, reasoning_effort=reasoning_effort, **model_options),
                 timeout=max(0.0, deadline - time.monotonic()),
             )
         except asyncio.TimeoutError:
@@ -169,8 +172,8 @@ async def call_ai_with_retry(messages: list, max_tokens: int = 1024, json_object
         if result:
             return result, attempt
 
-        if attempt < MAX_RETRIES:
-            logger.warning("[AI] 重试 %d/%d", attempt + 1, MAX_RETRIES)
+        if attempt < allowed_retries:
+            logger.warning("[AI] 重试 %d/%d", attempt + 1, allowed_retries)
             request_messages.append({
                 "role": "user",
                 "content": ("请严格按照 JSON 格式返回，不要加任何额外文字。" if json_object

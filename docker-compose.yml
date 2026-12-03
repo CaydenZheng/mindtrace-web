@@ -5,11 +5,12 @@ services:
   # FastAPI 后端（SQLite，数据落 volume；使用 backup.sh 在线备份）
   # ============================================
   backend:
-    build:
+    image: mindtrace-backend
+    build: &backend_build
       context: ./backend
       dockerfile: Dockerfile
     container_name: mindtrace-api
-    environment:
+    environment: &backend_environment
       DATABASE_URL: sqlite:////data/mindtrace.db
       JWT_SECRET: ${JWT_SECRET:?缺少 JWT_SECRET：请先运行 ./setup.sh 生成（或手动填入 .env）}
       JWT_ALGORITHM: HS256
@@ -17,6 +18,7 @@ services:
       AI_API_KEY: ${AI_API_KEY:?缺少 AI_API_KEY：请在 .env 中填写 AI API 密钥}
       AI_BASE_URL: ${AI_BASE_URL:-https://api.deepseek.com/v1}
       AI_MODEL: ${AI_MODEL:-deepseek-v4-flash}
+      MINDTRACE_EVALUATION_LIVE: ${MINDTRACE_EVALUATION_LIVE:-0}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       # 可选：Sentry 错误监控（留空则不启用）
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -34,6 +36,20 @@ services:
       retries: 3
     command: >
       sh -c "alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=${PROXY_NGINX_IP:-172.30.241.2}"
+
+  evaluation-worker:
+    image: mindtrace-backend
+    build: *backend_build
+    environment: *backend_environment
+    volumes:
+      - mindtrace_data:/data
+    networks:
+      - backend_proxy
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    command: ["python", "-m", "evaluations.worker"]
 
   # ============================================
   # Next.js 前端（多阶段镜像：build → node 运行）

@@ -16,6 +16,7 @@ from config import CORS_ORIGINS, AI_API_KEY, SENTRY_DSN
 from database import engine
 from ai.client import AINotConfiguredError
 from ai.tracing import TraceMiddleware
+from routers.evaluations import router as evaluations_router
 from routers import (
     auth_router,
     records_router,
@@ -96,6 +97,7 @@ app.include_router(profile_router)
 app.include_router(ai_router)
 app.include_router(memory_router)
 app.include_router(guidance_feedback_router)
+app.include_router(evaluations_router)
 
 
 @app.get("/api/health")

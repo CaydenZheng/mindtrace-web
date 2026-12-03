@@ -408,6 +408,9 @@ def delete_account(
     db.query(Record).filter(Record.user_id == user_id).delete()
     db.query(AIEvaluation).filter(AIEvaluation.user_id == user_id).delete()
     db.query(FaultSnapshot).filter(FaultSnapshot.user_id == user_id).delete()
+    from evaluations.store import delete_owner_data
+
+    delete_owner_data(db, user_id)
     db.query(User).filter(User.id == user_id).delete()
     db.commit()
 

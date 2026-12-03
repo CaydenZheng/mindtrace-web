@@ -25,24 +25,21 @@ from ai.context import get_record_context
 from ai.anonymize import anonymize_text, get_sensitive_words, anonymize_messages
 from ai.harness import (
     extract_json,
-    evaluate_generate_question,
-    get_fallback_question,
     is_json_truncated,
     _try_repair_truncated_json,
-    _extract_keywords,
     extract_first_question,
     clip_by_sentence,
 )
 from ai.prompts.registry import fill_template
 from ai.hooks import HookPipeline, HookContext, create_default_pipeline
 from ai.tones import get_tone_instruction
-from ai.output import validate_output, QuestionsOutput, FollowUpOutput, SummaryOutput
+from ai.output import validate_output, FollowUpOutput, SummaryOutput
 from ai.telemetry import save_outcome
 from ai.grounding import reflection_issues, without_unverified_thinker
 from ai.retrieval import source_parts
-from ai.harness import EvaluationResult
 from ai.tracing import artifact, capture_usage, record as trace_event, traced
 from ai.generation_snapshot import snapshot as generation_snapshot
+from ai.question_generation import select_questions
 
 router = APIRouter(prefix="/api/ai", tags=["AI"])
 
@@ -137,24 +134,14 @@ async def generate_questions(
                 json_object=True, reasoning_effort="low",
             )
 
-        parsed = validate_output(raw, QuestionsOutput)
         recent_guidances = (
             db.query(ThinkGuidance)
             .filter(ThinkGuidance.user_id == current_user.id)
             .order_by(ThinkGuidance.created_at.desc()).limit(3).all()
         )
         recent_questions = [q.get("text", "") for g in recent_guidances for q in (g.questions or [])]
-        eval_result = evaluate_generate_question(
-            raw, _extract_keywords([{"content": record.content}]), recent_questions,
-        ) if parsed else EvaluationResult()
-        accepted = parsed is not None and eval_result.level == "white"
-        if accepted:
-            questions = [parsed["main_question"], *parsed["extended_questions"]]
-            score = eval_result.score
-        else:
-            fb = get_fallback_question()
-            questions = [{"text": fb["question"], "style": "perspective"}]
-            score = 0.3
+        questions, eval_result, accepted = select_questions(raw, record.content, recent_questions)
+        score = eval_result.score if accepted else 0.3
     questions = [{**question, "id": str(uuid.uuid4()), "generation_id": generation_id,
                   "generation_metrics": generation_metrics} for question in questions]
     frozen_input = generation_snapshot(generation_id=generation_id, operation="generate",
