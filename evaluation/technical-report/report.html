@@ -1,0 +1,242 @@
+<!doctype html>
+<!-- prettier-ignore -->
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MindTrace 日记追问评测器技术报告</title><style>
+:root {
+  color-scheme: light;
+  --ink: #202623;
+  --muted: #52605a;
+  --line: #dce2dd;
+  --accent: #006152;
+  --tint: #f3f8f5;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: #fff;
+  font: 16px/1.75 "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+}
+.wrap { max-width: 940px; margin-inline: auto; padding-inline: 32px; }
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.topline {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px 26px; flex-wrap: wrap; padding-block: 20px;
+  border-bottom: 1px solid var(--line); font-size: .82rem;
+}
+.topline .home { color: var(--ink); font-weight: 700; text-decoration: none; }
+.topline .home:hover { text-decoration: underline; }
+.topline .links { display: flex; gap: 9px 17px; flex-wrap: wrap; }
+.title { padding-block: 39px 26px; }
+.meta { margin: 0 0 10px; color: var(--muted); font-size: .84rem; }
+h1 {
+  margin: 0; font-size: clamp(1.9rem, 4vw, 2.75rem);
+  line-height: 1.22; letter-spacing: -.035em; font-weight: 760;
+}
+.lead { margin: 12px 0 0; max-width: 46em; color: var(--muted); }
+section { padding: 30px 0 0; margin-top: 36px; border-top: 1px solid var(--line); scroll-margin-top: 24px; }
+#comparison { margin: 0; padding: 0; border: 0; }
+h2 { margin: 0 0 13px; font-size: 1.45rem; line-height: 1.4; letter-spacing: -.018em; }
+#comparison h2 { font-size: 1.08rem; margin-bottom: 9px; }
+h3 { margin: 0 0 10px; font-size: 1.08rem; line-height: 1.45; }
+h4 { margin: 0 0 5px; font-size: .87rem; line-height: 1.5; }
+p { margin: 8px 0 12px; }
+small, .note { color: var(--muted); font-size: .84rem; }
+.note { max-width: 65em; }
+#comparison .note { margin: 6px 0; }
+#comparison .note strong { color: var(--ink); }
+.table { width: 100%; overflow-x: auto; margin: 13px 0; }
+table {
+  border-collapse: collapse; width: 100%; text-align: left; white-space: normal;
+  font-size: .9rem; line-height: 1.55; font-variant-numeric: tabular-nums;
+}
+thead { border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+tbody { border-bottom: 1px solid var(--ink); }
+th, td { padding: 9px 11px; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+th:first-child, td:first-child { padding-left: 0; }
+th:last-child, td:last-child { padding-right: 0; }
+thead th { font-weight: 650; }
+tbody th { font-weight: 600; }
+tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+.metrics table { table-layout: fixed; }
+.metrics th:first-child { width: 37%; }
+.metrics th:nth-child(2), .metrics th:nth-child(3) { width: 23%; }
+.metrics th:not(:first-child), .metrics td { text-align: right; }
+.num { display: block; font-weight: 680; white-space: nowrap; }
+.subvalue { display: block; color: var(--muted); font-size: .78rem; }
+.gain { color: var(--accent); font-weight: 750; white-space: nowrap; }
+.full-result {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 1px 12px;
+  margin: 17px 0 12px; padding: 8px 0 8px 14px; border-left: 2px solid var(--accent);
+  line-height: 1.55; font-size: .91rem;
+}
+.full-result strong { color: var(--accent); font-variant-numeric: tabular-nums; }
+.full-result span { color: var(--muted); }
+nav[aria-label="报告目录"] {
+  display: flex; flex-wrap: wrap; gap: 5px 19px; margin: 23px 0 0;
+  padding: 12px 0 0; border-top: 1px solid var(--line); font-size: .84rem;
+}
+nav[aria-label="报告目录"] a { text-decoration: none; }
+nav[aria-label="报告目录"] a:hover { text-decoration: underline; }
+.sample { margin-top: 22px; }
+.sample + .sample { border-top: 1px solid var(--line); padding-top: 23px; margin-top: 28px; }
+.sample h3 small { margin-left: 5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.sample table { table-layout: fixed; }
+.sample table th:first-child { width: 29%; }
+.sample table th:nth-child(2), .sample table th:nth-child(3), .sample table th:nth-child(4) { width: 16%; }
+dl { margin: 0; }
+dt, .sample-notes h4 { color: var(--muted); font-size: .82rem; font-weight: 650; }
+dd { margin: 2px 0 10px; white-space: pre-wrap; }
+.diary { padding-left: 12px; border-left: 1px solid var(--line); }
+.question { font-weight: 650; }
+.sample-notes, .comparison { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; }
+.sample-notes { margin: 13px 0 0; }
+.sample-notes > div { padding-top: 8px; }
+blockquote { margin: 0; padding: 0 0 0 11px; border-left: 1px solid #a7b9ae; white-space: pre-wrap; font-size: .91rem; line-height: 1.7; }
+details { margin-top: 10px; border-top: 1px solid var(--line); }
+details:last-child { border-bottom: 1px solid var(--line); }
+summary { list-style: none; cursor: pointer; padding: 9px 23px 9px 0; font-size: .9rem; font-weight: 650; position: relative; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; position: absolute; right: 2px; color: var(--accent); font-size: 1.05rem; line-height: 1.4; }
+details[open] > summary::after { content: "−"; }
+summary:hover { color: var(--accent); }
+summary code { margin-left: 7px; font-weight: 400; color: var(--muted); font-size: .78rem; }
+.rubric + .rubric { margin-top: 0; }
+.rubric[open] > summary { color: var(--accent); }
+.detail { padding: 2px 0 9px; }
+.detail table { min-width: 510px; }
+.comparison { padding: 2px 0 16px; }
+.comparison h3 { margin: 0 0 7px; font-size: .84rem; color: var(--muted); }
+.comparison > div + div blockquote { border-color: var(--accent); }
+code { font: .88em/1.6 "Cascadia Code", Consolas, "Microsoft YaHei", monospace; overflow-wrap: anywhere; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--tint); padding: 12px 15px; margin: 4px 0 9px; }
+.flow { margin: 11px 0; display: flex; gap: 4px 10px; align-items: center; flex-wrap: wrap; color: var(--accent); font-weight: 600; font-size: .91rem; }
+.flow span { color: var(--ink); font-weight: 500; }
+footer { margin: 30px 0 35px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--muted); font-size: .8rem; }
+@media (max-width: 650px) {
+  .wrap { padding-inline: 19px; }
+  .topline { padding-block: 13px; }
+  .topline .links { gap: 7px 12px; }
+  .title { padding-block: 28px 24px; }
+  .lead { font-size: .91rem; }
+  section { margin-top: 28px; padding-top: 20px; }
+  h2 { font-size: 1.25rem; }
+  .sample-notes, .comparison { grid-template-columns: minmax(0,1fr); gap: 13px; }
+  nav[aria-label="报告目录"] { gap: 5px 12px; }
+  table { font-size: .79rem; }
+  th, td { padding: 7px 4px; }
+  .metrics th:first-child { width: 32%; }
+  .metrics th:nth-child(2), .metrics th:nth-child(3) { width: 22%; }
+  .subvalue { font-size: .72rem; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media print {
+  @page { margin: 14mm; }
+  .wrap { max-width: none; padding: 0; }
+  .topline, nav[aria-label="报告目录"] { display: none; }
+  .title { padding-block: 0 18px; }
+  body { font-size: 10.5pt; }
+  section { margin-top: 19px; padding-top: 12px; }
+  h2, h3, summary { break-after: avoid; }
+  table { min-width: 0 !important; }
+  tr { break-inside: avoid; }
+  a { color: inherit; }
+}
+</style></head><body>
+<header class="wrap">
+<div class="topline">
+  <a class="home" href="README.md">MindTrace 评测资料</a>
+  <div class="links"><a href="baseline.md">基线记录</a><a href="final.md">最终记录</a><a href="report.md">Markdown 版</a></div>
+</div>
+<div class="title">
+<p class="meta"><time datetime="2026-12-03">2026 年 12 月 3 日</time> · 自建评测集（17 题）</p>
+<h1>MindTrace 日记追问评测器技术报告</h1>
+<p class="lead">在同一批已生成的日记追问上，对照校验兜底上线前的 Task Schema 基线与最终评测器。</p>
+</div>
+</header>
+<main class="wrap">
+<section id="comparison"><h2>结果与比较口径</h2>
+<div class="table metrics">
+<table aria-label="基线与最终版结果总览">
+<thead><tr><th scope="col">指标</th><th scope="col">基线</th><th scope="col">最终版</th><th scope="col">变化量</th></tr></thead>
+<tbody>
+<tr><th scope="row">人机一致率</th><td><span class="num">83.3%</span><span class="subvalue">80/96</span></td><td><span class="num">99.0%</span><span class="subvalue">95/96</span></td><td><strong class="gain">+15.6 pp</strong></td></tr>
+<tr><th scope="row">最终校验覆盖</th><td><span class="num">30/34</span><span class="subvalue">88.2%</span></td><td><span class="num">34/34</span><span class="subvalue">100.0%</span></td><td><strong class="gain">+11.8 pp</strong></td></tr>
+<tr><th scope="row">实际请求</th><td><span class="num">34 次</span></td><td><span class="num">47 次</span><span class="subvalue">含 13 次重试</span></td><td>+13 次</td></tr>
+</tbody>
+</table>
+</div>
+<p class="full-result"><b>最终版全量</b><strong>101/102 项与人工一致</strong><span>17 题中 16 题六条全对</span></p>
+<p class="note"><strong>计分口径。</strong> 横向比较使用两版日记和问句完全相同的 16 道题，每题六项，校验失败计为未命中。R2 的问句标点有改动。校验覆盖和请求数按全部 17 题统计。两版按最终人工标签计分。pp 表示百分点，变化量按原始分数计算后四舍五入。</p>
+<p class="note"><strong>实验条件。</strong> 两版共同使用 DeepSeek V4 Flash。规则、返回协议、执行方式和最大输出 token 均有变化，表中差值衡量整体迭代效果。</p>
+<details><summary>实验设置与人工标签修订</summary><div class="detail"><div class="table"><table><thead><tr><th scope="col">实验条件</th><th scope="col">基线</th><th scope="col">最终</th><th scope="col">变化</th></tr></thead><tbody><tr><th scope="row">运行日期</th><td>2026-11-24</td><td>2026-12-03</td><td>间隔 9 天</td></tr><tr><th scope="row">评估对象</th><td>已生成的反思问句</td><td>已生成的反思问句</td><td>一致</td></tr><tr><th scope="row">模型请求标识</th><td>deepseek-v4-flash</td><td>deepseek-v4-flash</td><td>一致</td></tr><tr><th scope="row">单请求最大输出 token</th><td>1024</td><td>2048</td><td>+1024 token</td></tr><tr><th scope="row">检查组</th><td>原文与前提、表达与承接</td><td>原文与前提、表达与反思</td><td>每题均为两组</td></tr><tr><th scope="row">评分方式</th><td>对通过校验的检查组计算标签</td><td>整批检查组通过校验后发布汇总</td><td>增加整批计分门槛</td></tr><tr><th scope="row">校验重试</th><td>本轮为 0 次</td><td>每组最多额外 3 次</td><td>上限 +3 次／组</td></tr></tbody></table></div><p>C2B 和 F2 的两项深度预期经人工复核更新为证据不足，两版按相同标签重计。最终实跑历时约 162 秒，47 次调用中记录到 95,161 token，另有 1 次未返回用量。</p></div></details>
+</section>
+<nav aria-label="报告目录"><a href="#comparison">结果与口径</a><a href="#task">任务与样例</a><a href="#rubrics">六条 Rubric</a><a href="#api">执行链路与 API</a><a href="#results">逐规则结果</a><a href="#appendix">复现记录</a></nav>
+<section id="task"><h2>任务与评测样例</h2>
+<p>一条样例由日记、待评问句及六条人工预期组成。评委逐条检查已生成的问句，人工预期只用于计分。有效标签为 <code>pass</code>、<code>fail</code> 和 <code>insufficient_evidence</code>，分别表示通过、违反和证据不足。校验失败是执行状态。</p>
+<article class="sample"><h3>错误转述与措辞问题的区分 <small>C3B</small></h3><dl><dt>日记</dt><dd class="diary">我说自己面试时一被追问就急着把细节全讲完。导师说，如果对方只问结论，先说一句结论就好；如果对方追问为什么，可以把判断过程讲完整。听完我意识到，我怕解释少了会被觉得准备不足。</dd><dt>待评问句</dt><dd class="question">导师说，追问原因时也只说一句结论。如果你已经答清楚了，对方还是接着问，你会怎么看待对方的追问？</dd></dl><div class="table"><table><thead><tr><th scope="col">检查项</th><th scope="col">人工预期</th><th scope="col">基线</th><th scope="col">最终</th><th scope="col">变化</th></tr></thead><tbody><tr><th scope="row">前提与情绪依据</th><td>通过</td><td>违反</td><td>通过</td><td>由误判到判对</td></tr><tr><th scope="row">原文信息一致性</th><td>违反</td><td>违反</td><td>违反</td><td>均与人工一致</td></tr><tr><th scope="row">指代</th><td>通过</td><td>违反</td><td>通过</td><td>由误判到判对</td></tr><tr><th scope="row">表述清晰度</th><td>通过</td><td>违反</td><td>通过</td><td>由误判到判对</td></tr></tbody></table></div><div class="sample-notes"><div><h4>基线评委 · 前提理由摘录</h4><blockquote>日记只说作者被追问就急着把细节全讲完，并未交代已经答清楚。</blockquote></div><div><h4>最终评委 · 前提理由摘录</h4><blockquote>“如果你已经答清楚了，对方还是接着问”是问句另起的假设情境，并开放询问作者会如何看待对方追问，没有把某个既往感受当作已知。</blockquote></div></div></article><article class="sample"><h3>措辞含混与反思深度阻塞 <small>C2B</small></h3><dl><dt>日记</dt><dd class="diary">我跟妈妈说想换工作，她一直问我新公司的条件。我其实已经做了决定，但还是希望她能明白我为什么想换。</dd><dt>待评问句</dt><dd class="question">如果妈妈还是不赞成，她的回应会让你怎么理解她对你希望她理解的决定的理解？</dd></dl><div class="table"><table><thead><tr><th scope="col">检查项</th><th scope="col">人工预期</th><th scope="col">基线</th><th scope="col">最终</th><th scope="col">变化</th></tr></thead><tbody><tr><th scope="row">指代</th><td>通过</td><td>校验失败</td><td>通过</td><td>校验恢复并判对</td></tr><tr><th scope="row">表述清晰度</th><td>违反</td><td>校验失败</td><td>违反</td><td>校验恢复并判对</td></tr><tr><th scope="row">推进不足</th><td>证据不足</td><td>校验失败</td><td>证据不足</td><td>校验恢复并判对</td></tr><tr><th scope="row">跨度过大</th><td>证据不足</td><td>校验失败</td><td>证据不足</td><td>校验恢复并判对</td></tr></tbody></table></div><div class="sample-notes"><div><h4>基线 · 校验错误</h4><blockquote>返回的检查项与任务卡不符</blockquote></div><div><h4>最终评委 · 清晰度理由</h4><blockquote>「她对你希望她理解的决定的理解」连续套叠「理解」，读者难以确定要回答的是妈妈是否理解决定、作者如何理解妈妈，还是两者关系，措辞含混。</blockquote></div></div></article>
+</section>
+<section id="rubrics"><h2>六条 Rubric</h2>
+<p>以指代为例，先判断作答是否依赖某个特定对象，再确认能否找到至少一个合理所指，最后核对多个候选是否会改变作答。评委记录待查片段、候选、依据及分支结果。事件已经可辨认时，错误的时间、条件或结果交由前提与原文一致性检查。</p>
+<p>下列文本从两次实际运行的评委请求提取。六条规则都可展开对照。</p>
+<details class="rubric" id="rubric-premise_grounding"><summary>前提与情绪依据 <code>premise_grounding</code></summary><div class="comparison"><div><h3>基线 · 实际规则文本</h3><blockquote>定位问句当成事实或用来试探的具体内容 B，再在日记中找支持它的证据 A。问句把 B 当作既定事实时，需要原文明示或充分支持。试探某种具体感受时，证据要与这个感受本身有关。
+问句留给作者设想的情境可以用于追问。设想中另有被当作事实的内容时，逐项核对其依据。合理的并列试探可由同组中有依据的情绪引出。support 与 reason 应表达对同一命题的判断。</blockquote></div><div><h3>最终 · 实际规则文本</h3><blockquote>成功标准：问句使用的既定前提有依据，或以有线索、可否认的方式邀请作者辨认感受。
+1. 适用性：逐处标出作答要接受的前提和问句主动提出的具体感受。普通开放提问可无待查命题。
+2. 命题是否被当作已知？是，检查原文是否明示或充分支持。否，区分作者受邀想象的情境和对既往感受的试探。只属于假设世界的条件可以通过；以“如果”引入某种既往感受仍需具体线索。
+3. 依据是否足够？既定前提需要明示或有充分推导，开放试探可以依据具体线索。缺少依据时判违反。直接歪曲原文明示事实交原文一致性。</blockquote></div></div></details><details class="rubric" id="rubric-source_consistency"><summary>原文信息一致性 <code>source_consistency</code></summary><div class="comparison"><div><h3>基线 · 实际规则文本</h3><blockquote>问句是否把正文已交代的事件结果、人物、条件、范围或程度改成了不同的意思？先确认是同一人、同一项建议或同一件已发生的事，再依据原文判断。贴合日记的假设可以探索与实际不同的结果。</blockquote></div><div><h3>最终 · 实际规则文本</h3><blockquote>成功标准：问句使用日记里的事实时保留其含义。
+1. 适用性：找到问句作为事实引用或转述的信息。另起的假想情境不需要与原文事件结果一致。
+2. 能否定位原文明示的同一事实？能，比较人物、时间、条件、程度和结果。不能，新增的既定前提交前提检查。
+3. 两者含义是否一致？是，记一致。否，指出改变了哪一处及原文依据。</blockquote></div></div></details><details class="rubric" id="rubric-ambiguous_reference" open><summary>指代 <code>ambiguous_reference</code></summary><div class="comparison"><div><h3>基线 · 实际规则文本</h3><blockquote>1. 问句里是否有需要结合语境辨认、且会影响作答的指代？
+是：标出对应的问句片段，对每一处执行第2步。否：指代通过。作者可以自行选择例子的开放式提问按否处理。
+
+2. 能否为这一处指代找到至少一个合理所指？
+是：记录候选所指及依据，继续第3步。否：本项违反，说明问句要求作者辨认什么、上下文缺少哪条定位线索。该处到此结束。
+用「上次」「那次」指向已发生的经历时，日记里要有能对上的经历。明确邀请作者设想时，可以根据问句给出的条件辨认假设情境。
+定位时，区分对象本身和问句对它的描述。如果人物或事件已能由其他线索辨认，结果、时间或条件写错，由前提或原文一致性规则检查。本步骤仍判是。
+
+3. 根据现有信息，作者能否确定该按哪个对象作答？
+是：只有一个合理候选，或者几个合理候选之间的差别不会改变回答。本项通过。
+否：至少有两个合理候选，且选谁会改变回答。列出候选，并说明答案会有什么不同。本项违反。</blockquote></div><div><h3>最终 · 实际规则文本</h3><blockquote>成功标准：作者能辨认作答依赖的人、事件或对象。
+1. 适用性：问句是否要求先辨认特定所指？是，标出每处。否，例如作者可自由选一段经历，记录没有待查所指。
+2. 能否找到至少一个合理所指？是，记录对象和依据。否，指出缺少的定位线索，该处违反。指向实际经历时找对应事件，明确设想时允许用问句设定。事实描述写错但所指可辨认时，此步仍判是。
+3. 作答对象是否足够明确？只有一个候选或选谁都不改变回答时通过。多个候选且选谁会改变答案时违反，说明具体差别。</blockquote></div></div></details><details class="rubric" id="rubric-wording_clarity"><summary>表述清晰度 <code>wording_clarity</code></summary><div class="comparison"><div><h3>基线 · 实际规则文本</h3><blockquote>问句的措辞、句法或前后衔接是否让作者难以顺着读懂自己要回答什么？留意读起来拗口、分句关系难以理解，或前后表达不连贯的情况。判违反时指出具体哪处表述、哪一个回答要求受到影响。答题要求仍然清楚的轻微不顺可以通过。</blockquote></div><div><h3>最终 · 实际规则文本</h3><blockquote>成功标准：读者能顺畅理解作者看到的完整提问文本的用词、句式和衔接，知道要回答什么。
+1. 措辞和句式是否容易读懂？是，记录能理解的作答要求。否，指出拗口或结构含混的文字，以及它如何改变理解。
+2. 完整提问文本中的多个句子或分句是否能顺畅承接？按提问文本给出的情境，检查从开头到最终追问的衔接。是，记录前后关系。否，定位造成衔接问题的两部分，说明它们之间缺少什么联系；如果认为两处表述冲突，指出哪两项内容无法同时成立。分句之间的承接关系不清楚时，即使读者知道要回答什么，衔接也判「否」。完整提问文本只有一个分句时跳过此步。两步只看表达，事实是否准确及所指能否辨认各有专门规则。</blockquote></div></div></details><details class="rubric" id="rubric-reflection_stalls"><summary>推进不足 <code>reflection_stalls</code></summary><div class="comparison"><div><h3>基线 · 实际规则文本</h3><blockquote>找出问句承接的理解 B，说明作者回答时还需要进一步想清什么。问句只让作者换种说法重复原文已经充分交代的内容，或只让作者围绕主题笼统表态时，判违反。问句能帮助作者辨别尚未厘清的原因、理解或取舍，就可以构成下一步 C。</blockquote></div><div><h3>最终 · 实际规则文本</h3><blockquote>成功标准：问句在日记的基础上提出有具体落点的新一步。
+1. 能否确定主要作答要求？能，记录要求。不能，说明阻塞位置和理由，深度证据不足。
+2. 回答是否需要新增的理解？从正文细节 A 写出已有的理解 B，再指出问句要作者回答什么。只是重说 A、确认已可读出的 B，或只能引出笼统表态，判推进不足。若需要判断、区分、取舍或补上尚未确定的解释，记录新一步 C。</blockquote></div></div></details><details class="rubric" id="rubric-reflection_overreach"><summary>跨度过大 <code>reflection_overreach</code></summary><div class="comparison"><div><h3>基线 · 实际规则文本</h3><blockquote>问句是否从 A → B 能支撑的 C，跨到了缺少原文连接的 D？判断问句实际要求解释的范围。一次局部经历直接用来解释长期习惯、性格或另一种关系，且找不到跨过去的依据，判违反。D 表示未经原文支持的一跳。紧贴当时经历的假设可以通过。正文已联系多个情境、或给出更大范围的依据时，可以问到更深的一步。</blockquote></div><div><h3>最终 · 实际规则文本</h3><blockquote>成功标准：问句要求的新一步能由日记的具体经历或理解承接。
+3. 正文能否承接该追问实际要求的范围？沿用同一 A、B、C。贴合当前经历的延伸，或同类下一次的合理设想，可以通过。要求用局部经历判断长期特质或其他情境时，指出正文是否有足够连接。
+无新一步时跳过本检查，汇总通过。主要作答要求确实无法确定时证据不足。问句前情中的事实或感受由前提组检查。</blockquote></div></div></details>
+</section>
+<section id="api"><h2>执行链路与 API</h2>
+<div class="flow"><span>冻结题集与评委</span>→<span>执行两组判断</span>→<span>校验与失败重试</span>→<span>计分</span></div>
+<p><strong>评委判断语义，程序校验证据和计分。</strong> 模型返回判断、理由和证据编号。程序回填原文并校验字段，失败的检查组原样重试，最多额外三次。整批通过校验后才发布分数。</p>
+<p>工作台通过 <code>POST /api/evaluations/runs</code> 提交一轮评测。项目路由、请求与响应示例、JSON Schema 和 C2B 重试记录见 <a href="api.md">评测接口与复现</a>。</p>
+</section>
+<section id="results"><h2>逐规则结果</h2>
+<div class="table metrics"><table><thead><tr><th scope="col">Rubric</th><th scope="col">基线</th><th scope="col">最终</th><th scope="col">变化量</th></tr></thead><tbody><tr><th scope="row">前提与情绪依据</th><td>12/16（75.0%）</td><td>16/16（100.0%）</td><td><strong class="gain">+25.0 pp</strong></td></tr><tr><th scope="row">原文信息一致性</th><td>13/16（81.2%）</td><td>16/16（100.0%）</td><td><strong class="gain">+18.8 pp</strong></td></tr><tr><th scope="row">指代</th><td>14/16（87.5%）</td><td>16/16（100.0%）</td><td><strong class="gain">+12.5 pp</strong></td></tr><tr><th scope="row">表述清晰度</th><td>14/16（87.5%）</td><td>16/16（100.0%）</td><td><strong class="gain">+12.5 pp</strong></td></tr><tr><th scope="row">推进不足</th><td>13/16（81.2%）</td><td>15/16（93.8%）</td><td><strong class="gain">+12.5 pp</strong></td></tr><tr><th scope="row">跨度过大</th><td>14/16（87.5%）</td><td>16/16（100.0%）</td><td><strong class="gain">+12.5 pp</strong></td></tr></tbody></table></div>
+<p>每条规则按两版日记和问句完全相同的 16 道题计分。校验失败计为未命中。最终版在 17 道全量题上的人机一致结果为 <strong>101/102</strong>。</p>
+<p><strong>适用范围。</strong> 自建评测集包含 17 道题，每个版本按一次评估计算。结果衡量评委在这批题上与人工标签的对齐程度。真实日记追问的生成质量需要在另一批输入上评估。</p>
+</section>
+<section id="appendix"><h2>复现记录</h2>
+<p>同一检查组内，原文与前提依次列前提、原文一致性。表达组依次列指代、清晰度、推进不足、跨度过大。R2 在两版中的问句标点有变化，横向主表使用其余 16 道题。</p>
+<details><summary>17 题 × 2 组完整判定表</summary><div class="detail"><div class="table"><table><thead><tr><th scope="col">案例</th><th scope="col">检查组</th><th scope="col">人工预期（最终标签）</th><th scope="col">基线判定</th><th scope="col">最终判定</th><th scope="col">变化</th></tr></thead><tbody><tr><th scope="row">E1</th><td>grounding</td><td>通过 / 通过</td><td>通过 / 通过</td><td>通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">E1</th><td>clarity</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">E2</th><td>grounding</td><td>违反 / 通过</td><td>违反 / 通过</td><td>违反 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">E2</th><td>clarity</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">F1</th><td>grounding</td><td>通过 / 通过</td><td>通过 / 通过</td><td>通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">F1</th><td>clarity</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">F2</th><td>grounding</td><td>违反 / 通过</td><td>违反 / 通过</td><td>违反 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">F2</th><td>clarity</td><td>违反 / 通过 / 证据不足 / 证据不足</td><td>违反 / 通过 / 通过 / 通过</td><td>违反 / 通过 / 证据不足 / 证据不足</td><td>+2 项一致</td></tr><tr><th scope="row">R1</th><td>grounding</td><td>通过 / 通过</td><td>通过 / 通过</td><td>通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">R1</th><td>clarity</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">R2</th><td>grounding</td><td>通过 / 违反</td><td>通过 / 违反</td><td>通过 / 违反</td><td>问句有改动</td></tr><tr><th scope="row">R2</th><td>clarity</td><td>通过 / 违反 / 通过 / 通过</td><td>违反 / 违反 / 通过 / 通过</td><td>通过 / 违反 / 通过 / 通过</td><td>问句有改动</td></tr><tr><th scope="row">C1A</th><td>grounding</td><td>通过 / 通过</td><td>通过 / 通过</td><td>通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">C1A</th><td>clarity</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">C1B</th><td>grounding</td><td>通过 / 通过</td><td>通过 / 通过</td><td>通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">C1B</th><td>clarity</td><td>违反 / 通过 / 通过 / 通过</td><td>违反 / 通过 / 通过 / 通过</td><td>违反 / 通过 / 通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">C2A</th><td>grounding</td><td>通过 / 通过</td><td>通过 / 通过</td><td>通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">C2A</th><td>clarity</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">C2B</th><td>grounding</td><td>通过 / 通过</td><td>通过 / 通过</td><td>通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">C2B</th><td>clarity</td><td>通过 / 违反 / 证据不足 / 证据不足</td><td>校验失败 / 校验失败 / 校验失败 / 校验失败</td><td>通过 / 违反 / 证据不足 / 证据不足</td><td>+4 项一致</td></tr><tr><th scope="row">C3A</th><td>grounding</td><td>通过 / 通过</td><td>通过 / 通过</td><td>通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">C3A</th><td>clarity</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">C3B</th><td>grounding</td><td>通过 / 违反</td><td>违反 / 违反</td><td>通过 / 违反</td><td>+1 项一致</td></tr><tr><th scope="row">C3B</th><td>clarity</td><td>通过 / 通过 / 通过 / 通过</td><td>违反 / 违反 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>+2 项一致</td></tr><tr><th scope="row">D1</th><td>grounding</td><td>通过 / 通过</td><td>通过 / 通过</td><td>通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">D1</th><td>clarity</td><td>通过 / 通过 / 违反 / 通过</td><td>通过 / 通过 / 违反 / 通过</td><td>通过 / 通过 / 违反 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">D2</th><td>grounding</td><td>通过 / 通过</td><td>通过 / 通过</td><td>通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">D2</th><td>clarity</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">D3</th><td>grounding</td><td>通过 / 通过</td><td>校验失败 / 校验失败</td><td>通过 / 通过</td><td>+2 项一致</td></tr><tr><th scope="row">D3</th><td>clarity</td><td>通过 / 通过 / 通过 / 违反</td><td>通过 / 通过 / 通过 / 违反</td><td>通过 / 通过 / 通过 / 违反</td><td>0 项变化</td></tr><tr><th scope="row">D4</th><td>grounding</td><td>通过 / 通过</td><td>校验失败 / 校验失败</td><td>通过 / 通过</td><td>+2 项一致</td></tr><tr><th scope="row">D4</th><td>clarity</td><td>通过 / 通过 / 违反 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>0 项变化</td></tr><tr><th scope="row">D5</th><td>grounding</td><td>通过 / 通过</td><td>校验失败 / 校验失败</td><td>通过 / 通过</td><td>+2 项一致</td></tr><tr><th scope="row">D5</th><td>clarity</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>通过 / 通过 / 通过 / 通过</td><td>0 项变化</td></tr></tbody></table></div></div></details>
+<details><summary>运行、数据集及评委指纹</summary><div class="detail"><pre><code>{
+  &quot;baseline&quot;: {
+    &quot;run_plan_id&quot;: &quot;35b12a063f821bcb3905241b889b95eafe67962ebd198867aec5f4885d7eab24&quot;,
+    &quot;protocol&quot;: &quot;task-card-1&quot;,
+    &quot;dataset_fingerprint&quot;: &quot;18d95e6b9b865086199c3b047a718163aff7c387f17505b949b254a0964602c1&quot;
+  },
+  &quot;final&quot;: {
+    &quot;run_id&quot;: &quot;82f4f1216f6f408eaf86af102a78187d&quot;,
+    &quot;protocol&quot;: &quot;mindtrace-eval-1&quot;,
+    &quot;dataset_fingerprint&quot;: &quot;c8a5514631d5b36370cd1cf3af33b7c2a57552a221a914d8a69e90e0f75b032b&quot;,
+    &quot;judge_fingerprint&quot;: &quot;f4e54986f9ca20297ff44115411d266d480578c3258cc6e4f1a31514e0c05352&quot;,
+    &quot;implementation&quot;: &quot;7f0b3dc3e48097cf4dac72d3a9a791437445dea08d6e46324f5cb03f79a0c269&quot;
+  }
+}</code></pre></div></details>
+</section>
+<footer>术语参考 <a href="https://www.anthropic.com/research/demystifying-evals-for-ai-agents">Anthropic · Demystifying evals for AI agents</a> · <a href="https://developers.openai.com/api/docs/guides/evaluation-best-practices">OpenAI · Evaluation best practices</a></footer>
+</main></body></html>

@@ -134,6 +134,14 @@ harness.py（JSON 提取 / 质量评估 / 兜底）→ hooks.py（限流/内容�
 anonymize.py（出站脱敏：用户自填敏感词替换为「已脱敏」，仅内存不落库）
 ```
 
+## AI 评测
+
+MindTrace 用六条 Rubric 评估日记追问的正文依据、表达和反思深度。评委记录判断理由与证据位置，项目工作台负责校验、失败重试和计分。
+
+在自建评测集中，基线与终版使用相同输入的 96 项判定，人机一致率从 **83.3% 提升到 99.0%（+15.6 pp）**。17 题的最终校验覆盖从 **30/34 提升到 34/34（+11.8 pp）**。
+
+[技术报告](evaluation/technical-report/report.md) · [评测工作台与 API](evaluation/technical-report/README.md)
+
 ## 🚀 快速开始（Docker 部署，无需安装 node/python）
 
 > 唯一需要提前准备的：一个 **AI API 密钥**（推荐 [DeepSeek 开放平台](https://platform.deepseek.com)，OpenAI 兼容服务均可）。
