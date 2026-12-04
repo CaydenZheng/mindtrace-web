@@ -140,7 +140,8 @@ MindTrace 用六条 Rubric 评估日记追问的正文依据、表达和反思�
 
 在自建评测集中，基线与终版使用相同输入的 96 项判定，人机一致率从 **83.3% 提升到 99.0%（+15.6 pp）**。17 题的最终校验覆盖从 **30/34 提升到 34/34（+11.8 pp）**。
 
-[技术报告](evaluation/technical-report/report.md) · [评测工作台与 API](evaluation/technical-report/README.md)
+- [评测器技术报告](evaluation/technical-report/report.md) · [评测工作台与 API](evaluation/technical-report/README.md)
+- [日记追问生成优化报告](evaluation/generation-report/report.md) · [原版、优化版与逐轮记录](evaluation/generation-report/README.md)
 
 ## 🚀 快速开始（Docker 部署，无需安装 node/python）
 

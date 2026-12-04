@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MindTrace 日记追问生成优化报告</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #202623;
+        --muted: #52605a;
+        --line: #dce2dd;
+        --accent: #006152;
+        --tint: #f3f8f5;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: #fff;
+        font:
+          16px/1.75 "Microsoft YaHei",
+          "PingFang SC",
+          "Noto Sans CJK SC",
+          system-ui,
+          sans-serif;
+      }
+      .wrap {
+        max-width: 940px;
+        margin-inline: auto;
+        padding-inline: 32px;
+      }
+      a {
+        color: var(--accent);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 4px;
+      }
+      a:hover {
+        text-decoration-thickness: 2px;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 4px;
+      }
+      .topline {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px 26px;
+        flex-wrap: wrap;
+        padding-block: 20px;
+        border-bottom: 1px solid var(--line);
+        font-size: 0.82rem;
+      }
+      .topline .home {
+        color: var(--ink);
+        font-weight: 700;
+        text-decoration: none;
+      }
+      .topline .home:hover {
+        text-decoration: underline;
+      }
+      .topline .links {
+        display: flex;
+        gap: 9px 17px;
+        flex-wrap: wrap;
+      }
+      .title {
+        padding-block: 39px 26px;
+      }
+      .meta {
+        margin: 0 0 10px;
+        color: var(--muted);
+        font-size: 0.84rem;
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(1.9rem, 4vw, 2.75rem);
+        line-height: 1.22;
+        letter-spacing: -0.035em;
+        font-weight: 760;
+      }
+      .lead {
+        margin: 12px 0 0;
+        max-width: 46em;
+        color: var(--muted);
+      }
+      section {
+        padding: 30px 0 0;
+        margin-top: 36px;
+        border-top: 1px solid var(--line);
+        scroll-margin-top: 24px;
+      }
+      #comparison {
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      h2 {
+        margin: 0 0 13px;
+        font-size: 1.45rem;
+        line-height: 1.4;
+        letter-spacing: -0.018em;
+      }
+      #comparison h2 {
+        font-size: 1.08rem;
+        margin-bottom: 9px;
+      }
+      h3 {
+        margin: 0 0 10px;
+        font-size: 1.08rem;
+        line-height: 1.45;
+      }
+      h4 {
+        margin: 0 0 5px;
+        font-size: 0.87rem;
+        line-height: 1.5;
+      }
+      p {
+        margin: 8px 0 12px;
+      }
+      small,
+      .note {
+        color: var(--muted);
+        font-size: 0.84rem;
+      }
+      .note {
+        max-width: 65em;
+      }
+      #comparison .note {
+        margin: 6px 0;
+      }
+      #comparison .note strong {
+        color: var(--ink);
+      }
+      .table {
+        width: 100%;
+        overflow-x: auto;
+        margin: 13px 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        text-align: left;
+        white-space: normal;
+        font-size: 0.9rem;
+        line-height: 1.55;
+        font-variant-numeric: tabular-nums;
+      }
+      thead {
+        border-top: 1px solid var(--ink);
+        border-bottom: 1px solid var(--ink);
+      }
+      tbody {
+        border-bottom: 1px solid var(--ink);
+      }
+      th,
+      td {
+        padding: 9px 11px;
+        vertical-align: top;
+        border-bottom: 1px solid var(--line);
+        overflow-wrap: anywhere;
+      }
+      th:first-child,
+      td:first-child {
+        padding-left: 0;
+      }
+      th:last-child,
+      td:last-child {
+        padding-right: 0;
+      }
+      thead th {
+        font-weight: 650;
+      }
+      tbody th {
+        font-weight: 600;
+      }
+      tbody tr:last-child th,
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      .metrics table {
+        table-layout: fixed;
+      }
+      .metrics th:first-child {
+        width: 37%;
+      }
+      .metrics th:nth-child(2),
+      .metrics th:nth-child(3) {
+        width: 23%;
+      }
+      .metrics th:not(:first-child),
+      .metrics td {
+        text-align: right;
+      }
+      .num {
+        display: block;
+        font-weight: 680;
+        white-space: nowrap;
+      }
+      .subvalue {
+        display: block;
+        color: var(--muted);
+        font-size: 0.78rem;
+      }
+      .gain {
+        color: var(--accent);
+        font-weight: 750;
+        white-space: nowrap;
+      }
+      .full-result {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 1px 12px;
+        margin: 17px 0 12px;
+        padding: 8px 0 8px 14px;
+        border-left: 2px solid var(--accent);
+        line-height: 1.55;
+        font-size: 0.91rem;
+      }
+      .full-result strong {
+        color: var(--accent);
+        font-variant-numeric: tabular-nums;
+      }
+      .full-result span {
+        color: var(--muted);
+      }
+      nav[aria-label="报告目录"] {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px 19px;
+        margin: 23px 0 0;
+        padding: 12px 0 0;
+        border-top: 1px solid var(--line);
+        font-size: 0.84rem;
+      }
+      nav[aria-label="报告目录"] a {
+        text-decoration: none;
+      }
+      nav[aria-label="报告目录"] a:hover {
+        text-decoration: underline;
+      }
+      .sample {
+        margin-top: 22px;
+      }
+      .sample + .sample {
+        border-top: 1px solid var(--line);
+        padding-top: 23px;
+        margin-top: 28px;
+      }
+      .sample h3 small {
+        margin-left: 5px;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+      }
+      .sample table {
+        table-layout: fixed;
+      }
+      .sample table th:first-child {
+        width: 29%;
+      }
+      .sample table th:nth-child(2),
+      .sample table th:nth-child(3),
+      .sample table th:nth-child(4) {
+        width: 16%;
+      }
+      dl {
+        margin: 0;
+      }
+      dt,
+      .sample-notes h4 {
+        color: var(--muted);
+        font-size: 0.82rem;
+        font-weight: 650;
+      }
+      dd {
+        margin: 2px 0 10px;
+        white-space: pre-wrap;
+      }
+      .diary {
+        padding-left: 12px;
+        border-left: 1px solid var(--line);
+      }
+      .question {
+        font-weight: 650;
+      }
+      .sample-notes,
+      .comparison {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px;
+      }
+      .sample-notes {
+        margin: 13px 0 0;
+      }
+      .sample-notes > div {
+        padding-top: 8px;
+      }
+      blockquote {
+        margin: 0;
+        padding: 0 0 0 11px;
+        border-left: 1px solid #a7b9ae;
+        white-space: pre-wrap;
+        font-size: 0.91rem;
+        line-height: 1.7;
+      }
+      details {
+        margin-top: 10px;
+        border-top: 1px solid var(--line);
+      }
+      details:last-child {
+        border-bottom: 1px solid var(--line);
+      }
+      summary {
+        list-style: none;
+        cursor: pointer;
+        padding: 9px 23px 9px 0;
+        font-size: 0.9rem;
+        font-weight: 650;
+        position: relative;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::after {
+        content: "+";
+        position: absolute;
+        right: 2px;
+        color: var(--accent);
+        font-size: 1.05rem;
+        line-height: 1.4;
+      }
+      details[open] > summary::after {
+        content: "−";
+      }
+      summary:hover {
+        color: var(--accent);
+      }
+      summary code {
+        margin-left: 7px;
+        font-weight: 400;
+        color: var(--muted);
+        font-size: 0.78rem;
+      }
+      .rubric + .rubric {
+        margin-top: 0;
+      }
+      .rubric[open] > summary {
+        color: var(--accent);
+      }
+      .detail {
+        padding: 2px 0 9px;
+      }
+      .detail table {
+        min-width: 510px;
+      }
+      .comparison {
+        padding: 2px 0 16px;
+      }
+      .comparison h3 {
+        margin: 0 0 7px;
+        font-size: 0.84rem;
+        color: var(--muted);
+      }
+      .comparison > div + div blockquote {
+        border-color: var(--accent);
+      }
+      code {
+        font:
+          0.88em/1.6 "Cascadia Code",
+          Consolas,
+          "Microsoft YaHei",
+          monospace;
+        overflow-wrap: anywhere;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        background: var(--tint);
+        padding: 12px 15px;
+        margin: 4px 0 9px;
+      }
+      .flow {
+        margin: 11px 0;
+        display: flex;
+        gap: 4px 10px;
+        align-items: center;
+        flex-wrap: wrap;
+        color: var(--accent);
+        font-weight: 600;
+        font-size: 0.91rem;
+      }
+      .flow span {
+        color: var(--ink);
+        font-weight: 500;
+      }
+      footer {
+        margin: 30px 0 35px;
+        border-top: 1px solid var(--line);
+        padding-top: 14px;
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+      @media (max-width: 650px) {
+        .wrap {
+          padding-inline: 19px;
+        }
+        .topline {
+          padding-block: 13px;
+        }
+        .topline .links {
+          gap: 7px 12px;
+        }
+        .title {
+          padding-block: 28px 24px;
+        }
+        .lead {
+          font-size: 0.91rem;
+        }
+        section {
+          margin-top: 28px;
+          padding-top: 20px;
+        }
+        h2 {
+          font-size: 1.25rem;
+        }
+        .sample-notes,
+        .comparison {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 13px;
+        }
+        nav[aria-label="报告目录"] {
+          gap: 5px 12px;
+        }
+        table {
+          font-size: 0.79rem;
+        }
+        th,
+        td {
+          padding: 7px 4px;
+        }
+        .metrics th:first-child {
+          width: 32%;
+        }
+        .metrics th:nth-child(2),
+        .metrics th:nth-child(3) {
+          width: 22%;
+        }
+        .subvalue {
+          font-size: 0.72rem;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+      @media print {
+        @page {
+          margin: 14mm;
+        }
+        .wrap {
+          max-width: none;
+          padding: 0;
+        }
+        .topline,
+        nav[aria-label="报告目录"] {
+          display: none;
+        }
+        .title {
+          padding-block: 0 18px;
+        }
+        body {
+          font-size: 10.5pt;
+        }
+        section {
+          margin-top: 19px;
+          padding-top: 12px;
+        }
+        h2,
+        h3,
+        summary {
+          break-after: avoid;
+        }
+        table {
+          min-width: 0 !important;
+        }
+        tr {
+          break-inside: avoid;
+        }
+        a {
+          color: inherit;
+        }
+      }
+
+      :root {
+        --ink: #1d1d1d;
+        --muted: #505050;
+        --line: #dedede;
+        --accent: #222;
+        --tint: #fff;
+      }
+      .title h1 {
+        text-wrap: balance;
+      }
+      .sample-notes > div {
+        background: #fff;
+      }
+      blockquote {
+        border-color: #b5b5b5;
+      }
+      table .num {
+        white-space: normal;
+      }
+      .metrics th:first-child {
+        width: 36%;
+      }
+      .metrics th:nth-child(2),
+      .metrics th:nth-child(3) {
+        width: 24%;
+      }
+      .gain {
+        color: var(--ink);
+      }
+      @media (max-width: 650px) {
+        .metrics th:first-child {
+          width: 34%;
+        }
+        .sample-notes {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .round-results {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 38px;
+        margin: 13px 0 8px;
+      }
+      .round-result h3 {
+        font-size: 0.93rem;
+        margin-bottom: 10px;
+      }
+      .round-result table {
+        min-width: 0;
+      }
+      .round-result th:not(:first-child),
+      .round-result td {
+        text-align: right;
+      }
+      .round-result tfoot {
+        border-bottom: 1px solid var(--ink);
+        font-weight: 680;
+      }
+      .round-result tfoot th,
+      .round-result tfoot td {
+        border-bottom: 0;
+      }
+      @media (max-width: 650px) {
+        .round-results {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 22px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="wrap">
+      <div class="topline">
+        <span class="home">MindTrace</span>
+        <div class="links">
+          <a href="README.md">报告资料</a
+          ><a href="../technical-report/report.html">评分标准</a>
+        </div>
+      </div>
+      <div class="title">
+        <p class="meta">
+          <time datetime="2026-12-04">2026 年 12 月 4 日</time> · 20
+          篇脱敏开发日记
+        </p>
+        <h1>MindTrace 日记追问生成优化报告</h1>
+        <p class="lead">
+          用户写完日记后，MindTrace
+          会生成问题，帮助作者想清楚一件事。我们改写了模型生成问题的指令，重点解决两类错误。一类是把日记没写的事当成已经发生。另一类是把作者已经说清楚的内容再问一遍。
+        </p>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="comparison">
+        <h2>结果与比较口径</h2>
+        <div class="table metrics">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">指标</th>
+                <th scope="col">原版<span class="subvalue">v3.2</span></th>
+                <th scope="col">优化版<span class="subvalue">v3.12</span></th>
+                <th scope="col">变化</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">问句通过全部六项检查</th>
+                <td>
+                  <span class="num">66.7%</span
+                  ><span class="subvalue">80/120</span>
+                </td>
+                <td>
+                  <span class="num">72.0%</span
+                  ><span class="subvalue">72/100</span>
+                </td>
+                <td><strong class="gain">+5.3 pp</strong></td>
+              </tr>
+              <tr>
+                <th scope="row">追问没有推进反思</th>
+                <td>
+                  <span class="num">5.8%</span
+                  ><span class="subvalue">7/120</span>
+                </td>
+                <td>
+                  <span class="num">3.0%</span
+                  ><span class="subvalue">3/100</span>
+                </td>
+                <td><strong class="gain">-2.8 pp</strong></td>
+              </tr>
+              <tr>
+                <th scope="row">问句前提缺少日记依据</th>
+                <td>
+                  <span class="num">17.5%</span
+                  ><span class="subvalue">21/120</span>
+                </td>
+                <td>
+                  <span class="num">19.0%</span
+                  ><span class="subvalue">19/100</span>
+                </td>
+                <td><strong class="gain">+1.5 pp</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">
+          <strong>如何比较。</strong> 两版使用相同的 20
+          篇日记、同一生成模型和同一评分标准。原版取历次实验中 6
+          轮独立生成的结果，优化版取后续 5
+          轮。每篇只评页面展示的第一道问题。评分未完成的问句保留在通过率分母中。pp
+          表示百分点。
+        </p>
+        <details>
+          <summary>原版与优化版的每轮结果</summary>
+          <div class="detail">
+            <p class="note">
+              每轮用同一批 20 篇日记重新生成 20
+              道主问题。两张表分别按各自版本的运行顺序排列。
+            </p>
+            <div class="round-results">
+              <div class="round-result">
+                <h3>原版（v3.2） · 共 6 轮</h3>
+                <table aria-label="原版（v3.2） · 共 6 轮各轮通过结果">
+                  <thead>
+                    <tr>
+                      <th scope="col">运行轮次</th>
+                      <th scope="col">通过题数</th>
+                      <th scope="col">通过率</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">第 1 轮</th>
+                      <td>12 / 20</td>
+                      <td>60.0%</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">第 2 轮</th>
+                      <td>13 / 20</td>
+                      <td>65.0%</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">第 3 轮</th>
+                      <td>13 / 20</td>
+                      <td>65.0%</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">第 4 轮</th>
+                      <td>15 / 20</td>
+                      <td>75.0%</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">第 5 轮</th>
+                      <td>14 / 20</td>
+                      <td>70.0%</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">第 6 轮</th>
+                      <td>13 / 20</td>
+                      <td>65.0%</td>
+                    </tr>
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th scope="row">合计</th>
+                      <td>80 / 120</td>
+                      <td>66.7%</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              <div class="round-result">
+                <h3>优化版（v3.12） · 共 5 轮</h3>
+                <table aria-label="优化版（v3.12） · 共 5 轮各轮通过结果">
+                  <thead>
+                    <tr>
+                      <th scope="col">运行轮次</th>
+                      <th scope="col">通过题数</th>
+                      <th scope="col">通过率</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">第 1 轮</th>
+                      <td>16 / 20</td>
+                      <td>80.0%</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">第 2 轮</th>
+                      <td>14 / 20</td>
+                      <td>70.0%</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">第 3 轮</th>
+                      <td>13 / 20</td>
+                      <td>65.0%</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">第 4 轮</th>
+                      <td>15 / 20</td>
+                      <td>75.0%</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">第 5 轮</th>
+                      <td>14 / 20</td>
+                      <td>70.0%</td>
+                    </tr>
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th scope="row">合计</th>
+                      <td>72 / 100</td>
+                      <td>72.0%</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <nav aria-label="报告目录">
+        <a href="#comparison">结果</a><a href="#task">问题与样例</a
+        ><a href="#changes">怎么改</a><a href="#evaluation">怎么测</a>
+      </nav>
+
+      <section id="task">
+        <h2>原版问句哪里出了问题</h2>
+        <p>
+          原版鼓励补充具体细节，示例追问作者在沉默的几秒里想了什么。实跑中也出现了类似问法。原版首轮有
+          8 道问句违反评分规则，其中 7 道属于补充细节这一类。
+        </p>
+        <article class="sample">
+          <h3>求职提醒被问成已有经历</h3>
+          <dl>
+            <dt>日记要点</dt>
+            <dd class="diary">
+              作者提醒自己，谈实习时要留出考虑时间，避免被催着做决定。
+            </dd>
+          </dl>
+          <div class="sample-notes">
+            <div>
+              <h4>原版问句 · 未通过</h4>
+              <blockquote>
+                你提到“不要被迫在短时间内做抉择”——当时那个“被迫”的感觉，具体是从HR的哪句话或哪个瞬间开始的？
+              </blockquote>
+              <p class="note">
+                把提醒当成一次已经发生的经历，还要求作者指出当时的具体触发点。
+              </p>
+            </div>
+            <div>
+              <h4>优化版问句 · 六项通过</h4>
+              <blockquote>
+                你写“不要为HR的几句施压被迫在短时间内做抉择”，如果下次对方真的催你，你打算怎么开口给自己留出那个考虑的时间？
+              </blockquote>
+              <p class="note">
+                让作者设想下次被催时，会怎么开口为自己争取时间。该日记在优化版五轮均通过。
+              </p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section id="changes">
+        <h2>怎么改生成指令</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">改动</th>
+                <th scope="col">模型怎么做</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">先理解，再追问</th>
+                <td>
+                  选一处日记细节，读出它已经表达的意思，再问一个作者还需要判断、区分或解释的问题。
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">用完整示例演示</th>
+                <td>
+                  给出一小段日记和一条问句。示例从作者想改读书会通知，追问读者改完后能多明白什么。
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">输出前核对问句前提</th>
+                <td>
+                  问句用作已知的事情、话语或感受，要能在日记里找到依据。追问未来怎么做时，明确让作者设想当时的条件。
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">
+          <a href="baseline.md">原版提示词</a> ·
+          <a href="final.md">优化版提示词</a>
+        </p>
+      </section>
+
+      <section id="evaluation">
+        <h2>怎么验证</h2>
+        <div class="flow">
+          <span>输入同一批日记</span> → <span>两版各自生成问句</span> →
+          <span>取每篇第一问</span> → <span>按同一标准评分</span>
+        </div>
+        <p>
+          评分检查问句的前提、转述、指代、表达、推进和范围。六项都通过才算整题通过。原版与优化版均使用
+          DeepSeek V4 Flash，按同一套规则评估。<a
+            href="../technical-report/report.html"
+            >评分标准</a
+          >
+          · <a href="../technical-report/api.md">评测接口</a>
+        </p>
+        <p>
+          原版与优化版分批运行。这批日记曾用于开发，因此表中的差值反映同一批日记上的表现。
+        </p>
+      </section>
+      <footer>
+        <p>
+          <a href="report.md">Markdown 版</a> ·
+          <a href="baseline.md">原版记录</a> ·
+          <a href="final.md">优化版记录</a> ·
+          <a href="experiments.md">实验设置与逐轮结果</a>
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>
